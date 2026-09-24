@@ -1,0 +1,53 @@
+/**
+ * Print layout for the evidence report (admin/views/report.php).
+ */
+
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body {
+	margin: 0;
+	padding: 24px;
+	background: #fff;
+	color: #1f2328;
+	font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+h1 { margin: 0 0 4px; font-size: 20px; }
+h2 { margin: 28px 0 4px; font-size: 15px; }
+p { margin: 4px 0; }
+.dcg-meta { margin-bottom: 16px; color: #555; }
+.dcg-meta strong { color: #1f2328; }
+.dcg-note { margin: 8px 0; padding: 8px 10px; border-left: 3px solid #dc2626; background: #fef2f2; }
+.dcg-lede { margin: 0 0 12px; color: #555; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10px; }
+th, td { border: 1px solid #d5d8dc; padding: 4px 6px; text-align: left; vertical-align: top; word-break: break-word; }
+th { background: #f3f4f6; font-weight: 600; }
+td.dcg-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.dcg-empty { color: #666; font-style: italic; }
+.dcg-changed { color: #b91c1c; }
+.dcg-changed-row td { background: #fef2f2; }
+/* Script inventory: grouped into fewer columns with stacked lines
+	inside each cell, so a narrow column never breaks a word or a
+	date letter by letter on A4 landscape. Scoped to this table so
+	the other, already-readable tables are untouched. */
+table.dcg-inventory { table-layout: fixed; }
+.dcg-inventory th, .dcg-inventory td { word-break: normal; overflow-wrap: break-word; }
+.dcg-inventory .dcg-sub-muted { color: #666; }
+.dcg-inventory .dcg-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; word-break: break-all; }
+/* An inline script's label is words and a registered handle, so it breaks at
+	a space or a hyphen; break-word is the last resort for a handle longer
+	than the column. Only a src or a hash may break mid-token. */
+.dcg-inventory .dcg-mono.dcg-label { word-break: normal; overflow-wrap: break-word; }
+/* A date or a time is one token: the only legal break in a stamp is the
+	space between the two halves. */
+.dcg-nowrap { white-space: nowrap; }
+footer { margin-top: 32px; padding-top: 10px; border-top: 1px solid #d5d8dc; color: #555; font-size: 11px; }
+@media print {
+	@page { size: A4 landscape; margin: 12mm; }
+	body { padding: 0; }
+	table { page-break-inside: auto; }
+	tr { page-break-inside: avoid; }
+	thead { display: table-header-group; }
+	.dcg-inventory tr { break-inside: avoid; }
+	.dcg-inventory thead { display: table-header-group; }
+	.dcg-note { border-left-color: #666; background: transparent; }
+}

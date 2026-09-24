@@ -1,0 +1,258 @@
+/**
+ * Dragon Checkout Guard admin.
+ *
+ * Layout helpers only: everything visual (pills, stripes, tables, tabs,
+ * buttons, cards, findings) comes from the Dragon UI kit, which is enqueued
+ * as this file's dependency.
+ */
+
+/* ----- Stat cards ----- */
+.dragoncheckoutguard-stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin: 16px 0;
+}
+
+.dragoncheckoutguard-stat {
+	flex: 1 1 160px;
+	min-width: 160px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.dragoncheckoutguard-stat-label {
+	font-size: 12px;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	opacity: 0.7;
+}
+
+.dragoncheckoutguard-stat-value {
+	font-size: 26px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+
+.dragoncheckoutguard-stat-value--small {
+	font-size: 14px;
+	font-weight: 500;
+}
+
+/* ----- Toolbar ----- */
+.dragoncheckoutguard-inline-form {
+	display: inline-block;
+	margin: 0;
+}
+
+.dragoncheckoutguard-progress {
+	font-size: 13px;
+	min-width: 180px;
+}
+
+.dragoncheckoutguard-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 12px 0 0;
+}
+
+/* ----- Table ----- */
+.dragoncheckoutguard-table {
+	margin-top: 12px;
+	table-layout: auto;
+}
+
+.dragoncheckoutguard-table td.column-source code {
+	display: inline-block;
+	max-width: 460px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: bottom;
+}
+
+.dragoncheckoutguard-table td.column-actions {
+	white-space: nowrap;
+}
+
+.dragoncheckoutguard-muted {
+	font-size: 12px;
+	opacity: 0.7;
+}
+
+.dragoncheckoutguard-wrap-anywhere,
+.dragoncheckoutguard-table td.dragoncheckoutguard-wrap-anywhere code {
+	overflow-wrap: anywhere;
+	white-space: normal;
+	max-width: 420px;
+	display: inline-block;
+}
+
+/* ----- Expanding panels (authorise / details) ----- */
+.dragoncheckoutguard-panel {
+	display: block;
+	margin: 0 0 4px;
+}
+
+.dragoncheckoutguard-panel > summary {
+	cursor: pointer;
+	display: inline-block;
+	padding: 2px 0;
+}
+
+.dragoncheckoutguard-panel-body {
+	width: 460px;
+	max-width: 70vw;
+	white-space: normal;
+	padding: 10px 0 4px;
+}
+
+.dragoncheckoutguard-panel-body h4 {
+	margin: 12px 0 4px;
+}
+
+.dragoncheckoutguard-fields p {
+	margin: 0 0 8px;
+}
+
+.dragoncheckoutguard-field-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0 12px;
+}
+
+.dragoncheckoutguard-field-grid input,
+.dragoncheckoutguard-field-grid select {
+	width: 100%;
+	max-width: 100%;
+}
+
+.dragoncheckoutguard-notice-inline {
+	margin: 0 0 8px;
+	font-size: 12px;
+}
+
+.dragoncheckoutguard-scan-issues {
+	margin: 4px 0 0;
+	list-style: none;
+	font-size: 12px;
+}
+
+.dragoncheckoutguard-scan-issues li {
+	margin: 0 0 2px;
+}
+
+.dragoncheckoutguard-kv {
+	margin: 0;
+	list-style: none;
+}
+
+.dragoncheckoutguard-kv li {
+	margin: 0 0 4px;
+}
+
+.dragoncheckoutguard-kv li > span:first-child {
+	display: inline-block;
+	min-width: 150px;
+	font-size: 12px;
+	opacity: 0.7;
+}
+
+.dragoncheckoutguard-events {
+	margin: 0;
+	list-style: none;
+	max-height: 260px;
+	overflow-y: auto;
+}
+
+.dragoncheckoutguard-events li {
+	margin: 0 0 6px;
+	font-size: 12px;
+}
+
+.dragoncheckoutguard-events code {
+	display: block;
+	font-size: 11px;
+}
+
+/* ----- Bulk panel ----- */
+.dragoncheckoutguard-bulk {
+	margin: 12px 0;
+}
+
+/* ----- Pages tab ----- */
+.dragoncheckoutguard-cards {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin: 16px 0;
+}
+
+.dragoncheckoutguard-page-card {
+	flex: 1 1 320px;
+	min-width: 300px;
+}
+
+.dragoncheckoutguard-page-card h2 {
+	margin-top: 0;
+	font-size: 15px;
+}
+
+.dragoncheckoutguard-page-heading {
+	margin-top: 24px;
+}
+
+/* ----- Settings ----- */
+.dragoncheckoutguard-rotate {
+	display: inline-block;
+	margin-left: 12px;
+}
+
+/* ----- Known-provider suggestion ----- */
+.dragoncheckoutguard-suggestion {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	align-items: baseline;
+}
+
+/* ----- Assessment guide ----- */
+.dragoncheckoutguard-saq-question {
+	margin: 20px 0;
+	padding: 0 0 4px;
+	border-bottom: 1px solid #e5e7eb;
+}
+
+.dragoncheckoutguard-saq-question legend {
+	font-weight: 600;
+}
+
+.dragoncheckoutguard-saq-question .description {
+	margin: 4px 0 8px;
+}
+
+.dragoncheckoutguard-saq-option {
+	display: block;
+	margin: 4px 0;
+}
+
+.dragoncheckoutguard-saq-route h2 {
+	margin-top: 0;
+	font-size: 15px;
+}
+
+.dragoncheckoutguard-saq-route h3 {
+	margin-bottom: 4px;
+	font-size: 13px;
+}
+
+.dragoncheckoutguard-saq-evidence {
+	margin: 0 0 8px 18px;
+	list-style: disc;
+}
+
+.dragoncheckoutguard-saq-disclaimer {
+	margin-top: 16px;
+}
