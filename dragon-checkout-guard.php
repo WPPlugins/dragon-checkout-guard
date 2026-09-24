@@ -3,7 +3,7 @@
  * Plugin Name: Dragon Checkout Guard
  * Plugin URI: https://dragoncore.ltd/plugins/dragon-checkout-guard
  * Description: Payment-page script inventory, authorisation record, weekly tamper check and header baseline: PCI DSS 6.4.3 / 11.6.1 and SAQ A evidence. No account.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Dragon Core
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'DRAGONCHECKOUTGUARD_VERSION', '1.0.4' );
+define( 'DRAGONCHECKOUTGUARD_VERSION', '1.0.5' );
 define( 'DRAGONCHECKOUTGUARD_PLUGIN_FILE', __FILE__ );
 define( 'DRAGONCHECKOUTGUARD_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DRAGONCHECKOUTGUARD_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -57,6 +57,7 @@ require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-admin.php';
 require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-admin-actions.php';
 require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-site-health.php';
 require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-pro-pointer.php';
+require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-review-prompt.php';
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-cli.php';

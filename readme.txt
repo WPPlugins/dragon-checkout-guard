@@ -1,10 +1,10 @@
-=== Dragon Checkout Guard ===
+=== Dragon Checkout Guard - PCI DSS Payment Page Script Monitor ===
 Contributors: dragoncoreltd
-Tags: pci-dss, woocommerce, checkout, card-skimming, security
+Tags: pci dss, woocommerce, card skimming, checkout security, payment page
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -273,7 +273,16 @@ you want everything removed instead.
 3. Response header baselines per payment page, so a change to Content-Security-Policy or framing controls is flagged instead of going unnoticed.
 4. The assessment guide: answer three plain questions and it shows which PCI SSC FAQ 1588 route your answers point to and the records that route asks for.
 
+== Credits ==
+
+The WordPress.org listing icon is drawn with glyphs from Lucide (https://lucide.dev), ISC License. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (https://feathericons.com, MIT License). All other copyright (c) for Lucide are held by Lucide Contributors 2022. The plugin itself does not include these icons.
+
 == Changelog ==
+
+= 1.0.5 =
+* Added: an occasional, dismissible request for a WordPress.org review once
+  a few scans have run, shown only on the plugin's own screen.
+* Changed: listing title and tags for the WordPress.org directory.
 
 = 1.0.4 =
 * WordPress core scripts are recognised through `includes_url()` and
@@ -382,6 +391,9 @@ tab first if you want it removed instead.
 For more information, visit [Dragon Core](https://dragoncore.ltd/).
 
 == Upgrade Notice ==
+
+= 1.0.5 =
+Listing title and tags for WordPress.org, plus an optional review request on the plugin's own screen.
 
 = 1.0.4 =
 WordPress core scripts are now recognised on installs with a non-default wp-includes or wp-admin location.

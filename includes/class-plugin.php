@@ -64,6 +64,9 @@ class Plugin {
 		// is_admin()-only concerns via on_own_screen() and current_user_can().
 		( new Pro_Pointer() )->init_hooks();
 
+		// Unconditional for the same reason: scan_finished fires from cron.
+		( new Review_Prompt() )->init_hooks();
+
 		if ( is_admin() ) {
 			Admin::init_hooks();
 			add_action( 'admin_init', array( __NAMESPACE__ . '\Installer', 'maybe_upgrade' ) );
