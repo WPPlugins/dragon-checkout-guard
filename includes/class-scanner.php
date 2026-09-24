@@ -192,7 +192,11 @@ class Scanner {
 			 * stored. Silence here would mean a script changed, or stopped
 			 * being checkable, under a broken write and nobody was told.
 			 */
-			$message = sprintf( '%d integrity results could not be recorded', $unrecorded );
+			$message = sprintf(
+				/* translators: %s: number of integrity results. */
+				_n( '%s integrity result could not be recorded.', '%s integrity results could not be recorded.', $unrecorded, 'dragon-checkout-guard' ),
+				number_format_i18n( $unrecorded )
+			);
 
 			Events::record( 'scan_failed', null, array( 'message' => $message ) );
 
@@ -355,7 +359,7 @@ class Scanner {
 		 * Reported the same way an unrecordable integrity result is, rather
 		 * than left for somebody to notice as a gap months later.
 		 */
-		$message = 'The evidence record for this scan could not be written';
+		$message = __( 'The evidence record for this scan could not be written.', 'dragon-checkout-guard' );
 
 		Events::record( 'scan_failed', null, array( 'message' => $message ) );
 

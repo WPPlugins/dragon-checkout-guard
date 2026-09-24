@@ -224,10 +224,10 @@ $dragoncheckoutguard_stamp = static function ( string $value ): string {
 				$dragoncheckoutguard_drifted = 'yes' === ( $dragoncheckoutguard_row['changed_since_authorised'] ?? '' );
 
 				$dragoncheckoutguard_type_party = sprintf(
-					/* translators: 1: script type ("inline" or "external", not translated), 2: script party ("first-party" or "third-party", not translated). Joined with a middle dot. */
+					/* translators: 1: script type ("Inline" or "External"), 2: script party ("First-party" or "Third-party"). Joined with a middle dot. */
 					__( '%1$s · %2$s', 'dragon-checkout-guard' ),
-					(string) ( $dragoncheckoutguard_row['type'] ?? '' ),
-					(string) ( $dragoncheckoutguard_row['party'] ?? '' )
+					Export::type_label( (string) ( $dragoncheckoutguard_row['type'] ?? '' ) ),
+					Export::party_label( (string) ( $dragoncheckoutguard_row['party'] ?? '' ) )
 				);
 
 				$dragoncheckoutguard_owner_line = $dragoncheckoutguard_sub_line(
@@ -276,7 +276,7 @@ $dragoncheckoutguard_stamp = static function ( string $value ): string {
 						<?php endif; ?>
 					</td>
 					<td>
-						<div><?php echo esc_html( (string) ( $dragoncheckoutguard_row['justification'] ?? '' ) ); ?></div>
+						<div><?php echo esc_html( Export::justification_label( (string) ( $dragoncheckoutguard_row['justification'] ?? '' ) ) ); ?></div>
 						<?php if ( '' !== $dragoncheckoutguard_owner_line ) : ?>
 							<div class="dcg-sub-muted"><?php echo esc_html( $dragoncheckoutguard_owner_line ); ?></div>
 						<?php endif; ?>
@@ -290,7 +290,7 @@ $dragoncheckoutguard_stamp = static function ( string $value ): string {
 							<div class="dcg-sub-muted">
 								<?php
 								printf(
-									/* translators: 1: field label, 2: field value, which may include inline markup for emphasis. */
+									/* translators: 1: field label, 2: field value. */
 									esc_html__( '%1$s: %2$s', 'dragon-checkout-guard' ),
 									esc_html( $dragoncheckoutguard_inventory_labels['changed_since_authorised'] ),
 									$dragoncheckoutguard_drifted
@@ -341,7 +341,7 @@ $dragoncheckoutguard_stamp = static function ( string $value ): string {
 	<?php
 	printf(
 		/* translators: %s: number of days the check record covers. */
-		esc_html__( 'Every completed check of the payment pages in the last %s days, and what each one found.', 'dragon-checkout-guard' ),
+		esc_html( _n( 'Every completed check of the payment pages in the last %s day, and what each one found.', 'Every completed check of the payment pages in the last %s days, and what each one found.', (int) $dragoncheckoutguard_report['days'], 'dragon-checkout-guard' ) ),
 		esc_html( number_format_i18n( (int) $dragoncheckoutguard_report['days'] ) )
 	);
 	?>
@@ -379,6 +379,10 @@ $dragoncheckoutguard_stamp = static function ( string $value ): string {
 						// as it is; the printed record is read by a person.
 						if ( 'trigger' === $dragoncheckoutguard_column ) {
 							$dragoncheckoutguard_cell = Export::trigger_label( $dragoncheckoutguard_cell );
+						} elseif ( 'outcome' === $dragoncheckoutguard_column ) {
+							$dragoncheckoutguard_cell = Export::outcome_label( $dragoncheckoutguard_cell );
+						} elseif ( 'checked_at' !== $dragoncheckoutguard_column && is_numeric( $dragoncheckoutguard_cell ) ) {
+							$dragoncheckoutguard_cell = number_format_i18n( (int) $dragoncheckoutguard_cell );
 						}
 
 						if ( 'checked_at' === $dragoncheckoutguard_column ) {

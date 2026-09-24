@@ -88,9 +88,14 @@ $dragoncheckoutguard_filter_counts = array(
 			if ( null === $dragoncheckoutguard_view['last_capture'] ) {
 				esc_html_e( 'Never', 'dragon-checkout-guard' );
 			} else {
-				echo esc_html( Admin::ago( $dragoncheckoutguard_view['last_capture']['time'] ) );
-				echo ' · ';
-				echo esc_html( Admin::page_label( $dragoncheckoutguard_view['last_capture']['page_key'] ) );
+				echo esc_html(
+					sprintf(
+						/* translators: 1: how long ago the last capture ran, 2: the payment page it captured. */
+						_x( '%1$s · %2$s', 'last capture: time ago and page', 'dragon-checkout-guard' ),
+						Admin::ago( $dragoncheckoutguard_view['last_capture']['time'] ),
+						Admin::page_label( $dragoncheckoutguard_view['last_capture']['page_key'] )
+					)
+				);
 			}
 			?>
 		</span>
@@ -236,7 +241,7 @@ $dragoncheckoutguard_issues = Admin::scan_issues( $dragoncheckoutguard_view['las
 								<code class="dragon-mono"><?php echo esc_html( substr( (string) $dragoncheckoutguard_obs['inline_hash'], 0, 16 ) ); ?></code>
 							<?php endif; ?>
 							<?php if ( 'script' !== (string) $dragoncheckoutguard_obs['kind'] && '' !== (string) $dragoncheckoutguard_obs['kind'] ) : ?>
-								<?php Admin::pill( 'info', (string) $dragoncheckoutguard_obs['kind'] ); ?>
+								<?php Admin::pill( 'info', Admin::kind_label( (string) $dragoncheckoutguard_obs['kind'] ) ); ?>
 							<?php endif; ?>
 						</td>
 						<td><?php echo esc_html( Admin::page_label( (string) $dragoncheckoutguard_obs['page_key'] ) ); ?></td>

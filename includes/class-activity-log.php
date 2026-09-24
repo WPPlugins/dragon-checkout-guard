@@ -82,27 +82,31 @@ final class Activity_Log {
 		switch ( $code ) {
 			case 'script.authorised':
 				$message = '' !== $name
-					? sprintf( 'Checkout script authorised: %s', $name )
-					: 'Checkout script authorised';
+					/* translators: %s: script display name. */
+					? sprintf( __( 'Checkout script authorised: %s', 'dragon-checkout-guard' ), $name )
+					: __( 'Checkout script authorised', 'dragon-checkout-guard' );
 				break;
 			case 'script.revoked':
 				$message = '' !== $name
-					? sprintf( 'Checkout script authorisation revoked: %s', $name )
-					: 'Checkout script authorisation revoked';
+					/* translators: %s: script display name. */
+					? sprintf( __( 'Checkout script authorisation revoked: %s', 'dragon-checkout-guard' ), $name )
+					: __( 'Checkout script authorisation revoked', 'dragon-checkout-guard' );
 				break;
 			case 'script.changed':
 				$message = '' !== $name
-					? sprintf( 'Checkout script content changed: %s', $name )
-					: 'Checkout script content changed';
+					/* translators: %s: script display name. */
+					? sprintf( __( 'Checkout script content changed: %s', 'dragon-checkout-guard' ), $name )
+					: __( 'Checkout script content changed', 'dragon-checkout-guard' );
 				break;
 			case 'headers.changed':
 				$page    = (string) ( $data['page_key'] ?? '' );
 				$message = '' !== $page
-					? sprintf( 'Security headers changed: %s', $page )
-					: 'Security headers changed';
+					/* translators: %s: payment page label. */
+					? sprintf( __( 'Security headers changed: %s', 'dragon-checkout-guard' ), Admin::page_label( $page ) )
+					: __( 'Security headers changed', 'dragon-checkout-guard' );
 				break;
 			case 'collector.tripped':
-				$message = 'Checkout script collector ingestion circuit breaker tripped';
+				$message = __( 'Checkout script collector ingestion circuit breaker tripped', 'dragon-checkout-guard' );
 				break;
 			default:
 				$message = $code;

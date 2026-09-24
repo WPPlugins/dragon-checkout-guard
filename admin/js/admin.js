@@ -119,15 +119,9 @@
 
 				sawRunning = true;
 
-				if ( data.currentLabel && strings.scanningPage ) {
-					el.textContent = strings.scanningPage.replace( '%s', data.currentLabel );
-				} else {
-					el.textContent = strings.scanning || '';
-				}
-
-				if ( data.total ) {
-					el.textContent += ' (' + data.done + '/' + data.total + ')';
-				}
+				// The server builds the whole line, so it is translated as
+				// one sentence rather than assembled here.
+				el.textContent = data.message || strings.scanning || '';
 
 				window.setTimeout( poll, settings.pollInterval || 3000 );
 			} )

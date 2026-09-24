@@ -370,7 +370,7 @@ class CLI {
 			\WP_CLI::error( 'Invalid --format. Use csv or json.' );
 		}
 
-		$export  = 'inventory' === $type ? Export::inventory() : Export::evidence();
+		$export  = 'inventory' === $type ? Export::inventory( true ) : Export::evidence();
 		$columns = 'inventory' === $type ? Export::INVENTORY_COLUMNS : Export::EVIDENCE_COLUMNS;
 
 		// An evidence export that silently stopped short would be worse than

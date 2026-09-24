@@ -584,7 +584,7 @@ class Admin_Actions {
 	public static function handle_export_inventory(): void {
 		self::guard( 'export_inventory' );
 
-		$inventory = Export::inventory();
+		$inventory = Export::inventory( true );
 		$rows      = $inventory['rows'];
 		$omitted   = max( 0, (int) $inventory['total'] - count( $rows ) );
 
@@ -783,17 +783,61 @@ class Admin_Actions {
 		}
 
 		$current = (string) ( $progress['current'] ?? '' );
+		$label   = '' === $current ? '' : Admin::page_label( $current );
+		$total   = (int) ( $progress['total'] ?? 0 );
+		$done    = (int) ( $progress['done'] ?? 0 );
 
 		wp_send_json_success(
 			array(
 				'running'      => ! empty( $progress['running'] ),
-				'total'        => (int) ( $progress['total'] ?? 0 ),
-				'done'         => (int) ( $progress['done'] ?? 0 ),
+				'total'        => $total,
+				'done'         => $done,
 				'current'      => $current,
-				'currentLabel' => '' === $current ? '' : Admin::page_label( $current ),
+				'currentLabel' => $label,
+				'message'      => self::progress_message( $label, $done, $total ),
 				'updated'      => (string) ( $progress['updated'] ?? '' ),
 			)
 		);
+	}
+
+	/**
+	 * The progress line the admin script shows while a scan runs, built
+	 * here so the whole sentence is translated as one string.
+	 *
+	 * @param string $label Label of the page being scanned, or ''.
+	 * @param int    $done  Pages finished.
+	 * @param int    $total Pages in the run, or 0 when not known yet.
+	 * @return string
+	 */
+	public static function progress_message( string $label, int $done, int $total ): string {
+		if ( $total > 0 && '' !== $label ) {
+			return sprintf(
+				/* translators: 1: name of the page being scanned, e.g. "Checkout", 2: pages finished, 3: pages in the scan. */
+				__( 'Scanning %1$s… (%2$s of %3$s)', 'dragon-checkout-guard' ),
+				$label,
+				number_format_i18n( $done ),
+				number_format_i18n( $total )
+			);
+		}
+
+		if ( $total > 0 ) {
+			return sprintf(
+				/* translators: 1: pages finished, 2: pages in the scan. */
+				__( 'Scanning… (%1$s of %2$s)', 'dragon-checkout-guard' ),
+				number_format_i18n( $done ),
+				number_format_i18n( $total )
+			);
+		}
+
+		if ( '' !== $label ) {
+			return sprintf(
+				/* translators: %s: name of the page being scanned, e.g. "Checkout". */
+				__( 'Scanning %s…', 'dragon-checkout-guard' ),
+				$label
+			);
+		}
+
+		return __( 'Scanning…', 'dragon-checkout-guard' );
 	}
 
 	/**

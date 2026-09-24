@@ -91,11 +91,10 @@ $dragoncheckoutguard_settings = $dragoncheckoutguard_view['settings'];
 			</tr>
 			<tr>
 				<th scope="row">
-					<label for="dragoncheckoutguard-passive-interval"><?php esc_html_e( 'Passive capture interval', 'dragon-checkout-guard' ); ?></label>
+					<label for="dragoncheckoutguard-passive-interval"><?php esc_html_e( 'Passive capture interval (minutes)', 'dragon-checkout-guard' ); ?></label>
 				</th>
 				<td>
 					<input type="number" id="dragoncheckoutguard-passive-interval" name="passive_interval" min="1" max="1440" value="<?php echo esc_attr( (string) $dragoncheckoutguard_settings['passive_interval'] ); ?>" class="small-text" />
-					<?php esc_html_e( 'minutes', 'dragon-checkout-guard' ); ?>
 					<p class="description">
 						<?php esc_html_e( 'How often a real visitor pageview is sampled for its registered scripts. Passive capture never buffers the page.', 'dragon-checkout-guard' ); ?>
 					</p>
@@ -109,11 +108,10 @@ $dragoncheckoutguard_settings = $dragoncheckoutguard_view['settings'];
 		<tbody>
 			<tr>
 				<th scope="row">
-					<label for="dragoncheckoutguard-retention"><?php esc_html_e( 'Event retention', 'dragon-checkout-guard' ); ?></label>
+					<label for="dragoncheckoutguard-retention"><?php esc_html_e( 'Event retention (days)', 'dragon-checkout-guard' ); ?></label>
 				</th>
 				<td>
 					<input type="number" id="dragoncheckoutguard-retention" name="event_retention_days" min="30" max="3650" value="<?php echo esc_attr( (string) $dragoncheckoutguard_settings['event_retention_days'] ); ?>" class="small-text" />
-					<?php esc_html_e( 'days', 'dragon-checkout-guard' ); ?>
 					<p class="description">
 						<?php esc_html_e( 'Applies to discovery, scan and collector events only. Authorisations, revocations and change events are kept - they are the compliance trail.', 'dragon-checkout-guard' ); ?>
 					</p>

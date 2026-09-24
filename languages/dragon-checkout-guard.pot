@@ -1,0 +1,2189 @@
+# Copyright (C) 2026 Dragon Core
+# This file is distributed under the GPL v2 or later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Dragon Checkout Guard 1.0.6\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/dragon-checkout-guard\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-09-24T17:37:54+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.11.0\n"
+"X-Domain: dragon-checkout-guard\n"
+
+#. Plugin Name of the plugin
+#: dragon-checkout-guard.php
+#: admin/views/page.php:15
+#: includes/class-admin.php:85
+#: includes/class-plugin.php:104
+msgid "Dragon Checkout Guard"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: dragon-checkout-guard.php
+msgid "https://dragoncore.ltd/plugins/dragon-checkout-guard"
+msgstr ""
+
+#. Description of the plugin
+#: dragon-checkout-guard.php
+msgid "Payment-page script inventory, authorisation record, weekly tamper check and header baseline: PCI DSS 6.4.3 / 11.6.1 and SAQ A evidence. No account."
+msgstr ""
+
+#. Author of the plugin
+#: dragon-checkout-guard.php
+msgid "Dragon Core"
+msgstr ""
+
+#. Author URI of the plugin
+#: dragon-checkout-guard.php
+msgid "https://dragoncore.ltd"
+msgstr ""
+
+#: admin/views/authorise-fields.php:25
+#: admin/views/inventory-row.php:299
+#: includes/class-export.php:286
+msgid "Justification"
+msgstr ""
+
+#: admin/views/authorise-fields.php:26
+msgid "(required - this is the evidence a reviewer reads)"
+msgstr ""
+
+#: admin/views/authorise-fields.php:40
+#: admin/views/inventory-row.php:300
+#: includes/class-export.php:284
+msgid "Owner"
+msgstr ""
+
+#: admin/views/authorise-fields.php:50
+#: admin/views/inventory-row.php:302
+#: includes/class-export.php:283
+msgid "Provider"
+msgstr ""
+
+#: admin/views/authorise-fields.php:61
+#: includes/class-export.php:291
+msgid "Integrity method"
+msgstr ""
+
+#: admin/views/authorise-fields.php:73
+#: admin/views/inventory-row.php:303
+#: includes/class-export.php:294
+msgid "Review due"
+msgstr ""
+
+#: admin/views/authorise-fields.php:84
+#: admin/views/inventory-row.php:301
+#: includes/class-export.php:285
+msgid "Business purpose"
+msgstr ""
+
+#: admin/views/first-run.php:23
+msgid "Nothing captured yet"
+msgstr ""
+
+#: admin/views/first-run.php:25
+msgid "Open your checkout once, or run a scan, and every script the page loads is recorded here for you to authorise. Cross-origin gateway iframes (a hosted payment form on the provider's own domain) are outside this plugin's reach and are not inventoried."
+msgstr ""
+
+#: admin/views/first-run.php:34
+msgid "Open &amp; capture checkout"
+msgstr ""
+
+#: admin/views/first-run.php:41
+#: admin/views/inventory.php:110
+msgid "Scan now"
+msgstr ""
+
+#: admin/views/first-run.php:47
+msgid "No in-scope page has a URL to open yet. Activate WooCommerce, or add a custom path under Settings."
+msgstr ""
+
+#: admin/views/first-run.php:53
+#: admin/views/inventory.php:120
+#: includes/class-admin-actions.php:840
+#: includes/class-admin.php:135
+msgid "Scanning…"
+msgstr ""
+
+#: admin/views/headers.php:17
+msgid "Why these headers"
+msgstr ""
+
+#: admin/views/headers.php:19
+msgid "The response headers your payment pages send - Content-Security-Policy, Permissions-Policy, framing and referrer controls - are integrity observations you can hand to an assessor alongside the script inventory. A change against the accepted baseline is flagged here; accept the new values once you have reviewed them. Headers set inside a cross-origin gateway iframe belong to the provider and are out of scope."
+msgstr ""
+
+#. translators: %s: number of changed headers.
+#: admin/views/headers.php:29
+msgid "%s header has changed since its baseline."
+msgid_plural "%s headers have changed since their baseline."
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/headers.php:39
+msgid "No pages are in scope, so no headers are being baselined."
+msgstr ""
+
+#: admin/views/headers.php:50
+msgid "No headers observed yet - capture this page once and its headers are baselined automatically."
+msgstr ""
+
+#: admin/views/headers.php:56
+#: admin/views/report.php:416
+msgid "Header"
+msgstr ""
+
+#: admin/views/headers.php:57
+msgid "Baseline"
+msgstr ""
+
+#: admin/views/headers.php:58
+msgid "Current"
+msgstr ""
+
+#: admin/views/headers.php:59
+#: admin/views/report.php:419
+msgid "State"
+msgstr ""
+
+#: admin/views/headers.php:60
+#: admin/views/inventory.php:229
+#: admin/views/report.php:421
+#: includes/class-export.php:296
+msgid "Last seen"
+msgstr ""
+
+#: admin/views/headers.php:69
+msgid "not set"
+msgstr ""
+
+#: admin/views/headers.php:76
+msgid "removed"
+msgstr ""
+
+#: admin/views/headers.php:83
+msgid "matches baseline"
+msgstr ""
+
+#: admin/views/headers.php:85
+#: admin/views/inventory-row.php:154
+msgid "changed"
+msgstr ""
+
+#: admin/views/headers.php:102
+msgid "Accept current as baseline"
+msgstr ""
+
+#: admin/views/inventory-row.php:75
+msgid "Select script"
+msgstr ""
+
+#: admin/views/inventory-row.php:91
+#: admin/views/inventory.php:240
+msgid "inline"
+msgstr ""
+
+#: admin/views/inventory-row.php:126
+msgid "none recorded"
+msgstr ""
+
+#: admin/views/inventory-row.php:136
+msgid "server"
+msgstr ""
+
+#: admin/views/inventory-row.php:139
+msgid "browser"
+msgstr ""
+
+#: admin/views/inventory-row.php:149
+msgid "not hashed"
+msgstr ""
+
+#: admin/views/inventory-row.php:162
+msgid "Not seen recently"
+msgstr ""
+
+#. translators: %s: human-readable time difference, e.g. "3 days ago".
+#: admin/views/inventory-row.php:172
+msgid "first %s"
+msgstr ""
+
+#: admin/views/inventory-row.php:184
+msgid "Re-authorise"
+msgstr ""
+
+#: admin/views/inventory-row.php:185
+msgid "Authorise"
+msgstr ""
+
+#: admin/views/inventory-row.php:191
+msgid "This script changed since it was authorised. Re-authorising records a fresh justification and clears the change flag."
+msgstr ""
+
+#: admin/views/inventory-row.php:209
+msgid "Use suggested justification"
+msgstr ""
+
+#. translators: %s: provider name, e.g. "Stripe".
+#: admin/views/inventory-row.php:214
+msgid "Recognised as %s. Edit the text before you save it: it becomes your own record."
+msgstr ""
+
+#: admin/views/inventory-row.php:227
+msgid "Save authorisation"
+msgstr ""
+
+#: admin/views/inventory-row.php:238
+msgid "Un-ignore"
+msgstr ""
+
+#: admin/views/inventory-row.php:246
+msgid "Ignore"
+msgstr ""
+
+#: admin/views/inventory-row.php:256
+msgid "Revoke"
+msgstr ""
+
+#: admin/views/inventory-row.php:261
+msgid "Details"
+msgstr ""
+
+#: admin/views/inventory-row.php:263
+msgid "Identity"
+msgstr ""
+
+#: admin/views/inventory-row.php:266
+msgid "Full src (sensitive query values are redacted in the list view):"
+msgstr ""
+
+#: admin/views/inventory-row.php:272
+msgid "Inline preview:"
+msgstr ""
+
+#: admin/views/inventory-row.php:277
+msgid "Identity key"
+msgstr ""
+
+#: admin/views/inventory-row.php:279
+msgid "Inline fingerprint"
+msgstr ""
+
+#: admin/views/inventory-row.php:282
+msgid "Content hash"
+msgstr ""
+
+#: admin/views/inventory-row.php:285
+msgid "Not hashed"
+msgstr ""
+
+#: admin/views/inventory-row.php:290
+msgid "Integrity checked"
+msgstr ""
+
+#: admin/views/inventory-row.php:293
+msgid "Times seen"
+msgstr ""
+
+#: admin/views/inventory-row.php:297
+msgid "Authorisation"
+msgstr ""
+
+#: admin/views/inventory-row.php:307
+msgid "History"
+msgstr ""
+
+#: admin/views/inventory-row.php:310
+msgid "No events recorded yet."
+msgstr ""
+
+#: admin/views/inventory-row.php:321
+msgid "Technical detail"
+msgstr ""
+
+#: admin/views/inventory.php:27
+msgid "All"
+msgstr ""
+
+#: admin/views/inventory.php:28
+#: includes/class-admin.php:316
+msgid "New"
+msgstr ""
+
+#: admin/views/inventory.php:29
+#: admin/views/report.php:215
+#: includes/class-admin.php:317
+#: includes/class-admin.php:549
+msgid "Authorised"
+msgstr ""
+
+#: admin/views/inventory.php:30
+msgid "Changed"
+msgstr ""
+
+#: admin/views/inventory.php:31
+#: includes/class-admin.php:318
+#: includes/class-admin.php:551
+msgid "Ignored"
+msgstr ""
+
+#: admin/views/inventory.php:32
+msgid "Browser-only"
+msgstr ""
+
+#: admin/views/inventory.php:69
+msgid "Scripts"
+msgstr ""
+
+#: admin/views/inventory.php:73
+msgid "Unauthorised"
+msgstr ""
+
+#: admin/views/inventory.php:77
+#: includes/class-export.php:288
+msgid "Changed since authorised"
+msgstr ""
+
+#: admin/views/inventory.php:81
+msgid "Runtime-only, unconfirmed"
+msgstr ""
+
+#: admin/views/inventory.php:85
+#: admin/views/pages.php:67
+msgid "Last capture"
+msgstr ""
+
+#: admin/views/inventory.php:89
+#: admin/views/pages.php:69
+#: includes/class-admin.php:465
+#: includes/class-admin.php:471
+msgid "Never"
+msgstr ""
+
+#. translators: 1: how long ago the last capture ran, 2: the payment page it captured.
+#: admin/views/inventory.php:94
+msgctxt "last capture: time ago and page"
+msgid "%1$s · %2$s"
+msgstr ""
+
+#. translators: %s: human-readable time difference, e.g. "2 hours ago".
+#: admin/views/inventory.php:124
+msgid "Last scan %s"
+msgstr ""
+
+#: admin/views/inventory.php:158
+msgid "Export inventory (CSV)"
+msgstr ""
+
+#: admin/views/inventory.php:161
+msgid "Evidence record (CSV)"
+msgstr ""
+
+#: admin/views/inventory.php:164
+msgid "Print evidence report"
+msgstr ""
+
+#: admin/views/inventory.php:172
+msgid "Search scripts"
+msgstr ""
+
+#: admin/views/inventory.php:173
+msgid "Search src, handle, source"
+msgstr ""
+
+#: admin/views/inventory.php:174
+msgid "Search"
+msgstr ""
+
+#: admin/views/inventory.php:184
+msgid "The last scan did not cover every page"
+msgstr ""
+
+#: admin/views/inventory.php:202
+msgid "Runtime observations, not inventory"
+msgstr ""
+
+#: admin/views/inventory.php:204
+msgid "These scripts were reported by the browser collector and have not been seen by server-side capture. Unconfirmed runtime observations are not part of the inventory and are never integrity-checked. Confirm one to promote it, or dismiss it."
+msgstr ""
+
+#: admin/views/inventory.php:210
+msgid "No unconfirmed runtime observations."
+msgstr ""
+
+#: admin/views/inventory.php:218
+msgid "Dismiss all unconfirmed"
+msgstr ""
+
+#: admin/views/inventory.php:225
+#: admin/views/inventory.php:320
+#: includes/class-export.php:278
+msgid "Script"
+msgstr ""
+
+#: admin/views/inventory.php:226
+msgid "Page"
+msgstr ""
+
+#: admin/views/inventory.php:227
+msgid "Loaded"
+msgstr ""
+
+#: admin/views/inventory.php:228
+msgid "Reports"
+msgstr ""
+
+#: admin/views/inventory.php:230
+#: admin/views/inventory.php:327
+msgid "Actions"
+msgstr ""
+
+#: admin/views/inventory.php:250
+msgid "appeared at runtime"
+msgstr ""
+
+#: admin/views/inventory.php:252
+msgid "in page markup"
+msgstr ""
+
+#: admin/views/inventory.php:264
+msgid "Confirm"
+msgstr ""
+
+#: admin/views/inventory.php:270
+msgid "Dismiss"
+msgstr ""
+
+#: admin/views/inventory.php:294
+msgid "Authorise checked scripts"
+msgstr ""
+
+#: admin/views/inventory.php:302
+msgid "Authorise checked"
+msgstr ""
+
+#: admin/views/inventory.php:310
+msgid "No scripts match this filter."
+msgstr ""
+
+#: admin/views/inventory.php:317
+msgid "Select all"
+msgstr ""
+
+#: admin/views/inventory.php:321
+#: includes/class-export.php:282
+msgid "Source"
+msgstr ""
+
+#: admin/views/inventory.php:322
+#: includes/class-admin.php:154
+#: includes/class-export.php:281
+msgid "Pages"
+msgstr ""
+
+#: admin/views/inventory.php:323
+msgid "Seen by"
+msgstr ""
+
+#: admin/views/inventory.php:324
+#: admin/views/report.php:216
+msgid "Integrity"
+msgstr ""
+
+#: admin/views/inventory.php:325
+#: includes/class-export.php:287
+msgid "Status"
+msgstr ""
+
+#: admin/views/inventory.php:326
+#: admin/views/report.php:218
+msgid "Seen"
+msgstr ""
+
+#. translators: %s: number of items.
+#: admin/views/inventory.php:349
+msgid "%s item"
+msgid_plural "%s items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/inventory.php:368
+msgid "Previous"
+msgstr ""
+
+#. translators: 1: current page number, 2: total pages.
+#: admin/views/inventory.php:374
+msgid "Page %1$s of %2$s"
+msgstr ""
+
+#: admin/views/inventory.php:394
+msgid "Next"
+msgstr ""
+
+#: admin/views/page.php:16
+msgid "Script inventory, authorisation and integrity observations for your payment pages - evidence supporting your PCI DSS 6.4.3 / 11.6.1 assessment."
+msgstr ""
+
+#: admin/views/page.php:26
+msgid "No payment pages in scope"
+msgstr ""
+
+#: admin/views/page.php:28
+msgid "Nothing is being watched. Enable a WooCommerce page, or add a custom path for your payment page, under Settings."
+msgstr ""
+
+#: admin/views/page.php:36
+msgid "WooCommerce is not active, so the Checkout, Cart, Order Pay and Add Payment Method pages cannot be resolved. Add the path of your payment page under Settings to watch it anyway."
+msgstr ""
+
+#: admin/views/page.php:44
+msgid "The browser collector is paused: more runtime reports arrived in the last hour than the ingestion budget allows. Server-side capture is unaffected and the pause lifts automatically."
+msgstr ""
+
+#: admin/views/pages.php:17
+msgid "What is in scope"
+msgstr ""
+
+#: admin/views/pages.php:19
+msgid "These are the pages this plugin captures scripts and response headers from - the pages that make up your PCI DSS 6.4.3 / 11.6.1 evidence. A payment form served inside a cross-origin gateway iframe runs on the provider's own domain: its contents cannot be read from here and are not inventoried. That distinction is what separates a SAQ A page from a SAQ A-EP one, so record which model you use in your assessment."
+msgstr ""
+
+#: admin/views/pages.php:40
+msgid "in scope"
+msgstr ""
+
+#: admin/views/pages.php:42
+msgid "not watched"
+msgstr ""
+
+#: admin/views/pages.php:52
+msgid "HTTPS"
+msgstr ""
+
+#: admin/views/pages.php:54
+msgid "not HTTPS"
+msgstr ""
+
+#: admin/views/pages.php:57
+msgid "No fixed URL - Order Pay needs a real order, and WooCommerce pages need WooCommerce active."
+msgstr ""
+
+#: admin/views/pages.php:63
+msgid "Scripts recorded"
+msgstr ""
+
+#: admin/views/pages.php:74
+msgid "full"
+msgstr ""
+
+#: admin/views/pages.php:74
+msgid "passive"
+msgstr ""
+
+#: admin/views/pages.php:78
+msgid "Last browser report"
+msgstr ""
+
+#: admin/views/pages.php:81
+msgid "none in 24 h"
+msgstr ""
+
+#: admin/views/pages.php:86
+msgid "Last scan"
+msgstr ""
+
+#: admin/views/pages.php:101
+msgid "Open &amp; capture"
+msgstr ""
+
+#: admin/views/pages.php:104
+msgid "Checkout redirects to the cart when your cart is empty; add a product in this browser before Open & capture."
+msgstr ""
+
+#: admin/views/pages.php:113
+msgid "Browser reporting is paused for up to an hour after the ingestion budget was exceeded, so \"none in 24 h\" is expected until it resumes."
+msgstr ""
+
+#. translators: %s: link to the Settings tab.
+#: admin/views/pages.php:121
+msgid "Which pages are watched, and any custom payment-page paths, are managed under %s."
+msgstr ""
+
+#: admin/views/pages.php:122
+#: dragon-checkout-guard.php:102
+#: includes/class-admin.php:157
+msgid "Settings"
+msgstr ""
+
+#: admin/views/report.php:39
+#: admin/views/report.php:44
+msgid "Payment page script integrity record"
+msgstr ""
+
+#. translators: %s: UTC date and time the report was generated.
+#: admin/views/report.php:52
+msgid "Generated %s UTC"
+msgstr ""
+
+#: admin/views/report.php:57
+msgid "Every timestamp in this document is UTC"
+msgstr ""
+
+#: admin/views/report.php:61
+msgid "Assessment context"
+msgstr ""
+
+#: admin/views/report.php:63
+msgid "How this site takes payment, as answered by the site owner, and the PCI SSC FAQ 1588 route those answers point at. It is the position the record below was kept against, not a determination of anything."
+msgstr ""
+
+#: admin/views/report.php:75
+msgid "Route indicated"
+msgstr ""
+
+#: admin/views/report.php:82
+msgid "Answered"
+msgstr ""
+
+#. translators: 1: UTC date and time the answers were saved, 2: display name of the user who saved them.
+#: admin/views/report.php:87
+msgid "%1$s UTC by %2$s"
+msgstr ""
+
+#: admin/views/report.php:98
+msgid "Script inventory (PCI DSS 6.4.3)"
+msgstr ""
+
+#: admin/views/report.php:100
+msgid "Every script this plugin has seen on an in-scope payment page, with the business justification and integrity method recorded against it."
+msgstr ""
+
+#. translators: 1: number of scripts listed, 2: total number of scripts recorded.
+#: admin/views/report.php:108
+msgid "This table lists the first %1$s of %2$s recorded scripts. Export the CSV for the full inventory."
+msgstr ""
+
+#: admin/views/report.php:147
+msgid "No scripts have been recorded yet."
+msgstr ""
+
+#. translators: 1: field label, 2: field value.
+#: admin/views/report.php:166
+#: admin/views/report.php:189
+#: admin/views/report.php:294
+msgid "%1$s: %2$s"
+msgstr ""
+
+#. translators: 1: script type ("Inline" or "External"), 2: script party ("First-party" or "Third-party"). Joined with a middle dot.
+#: admin/views/report.php:228
+msgid "%1$s · %2$s"
+msgstr ""
+
+#: admin/views/report.php:239
+msgid "Purpose"
+msgstr ""
+
+#: admin/views/report.php:244
+msgid "Checked"
+msgstr ""
+
+#: admin/views/report.php:249
+msgid "First"
+msgstr ""
+
+#: admin/views/report.php:254
+msgid "Last"
+msgstr ""
+
+#: admin/views/report.php:297
+msgid "Yes"
+msgstr ""
+
+#: admin/views/report.php:298
+#: includes/class-saq-guide.php:66
+msgid "No"
+msgstr ""
+
+#: admin/views/report.php:339
+msgid "Check record (PCI DSS 11.6.1)"
+msgstr ""
+
+#. translators: %s: number of days the check record covers.
+#: admin/views/report.php:344
+msgid "Every completed check of the payment pages in the last %s day, and what each one found."
+msgid_plural "Every completed check of the payment pages in the last %s days, and what each one found."
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/report.php:352
+msgid "More checks were recorded in this window than this table can list. Export the CSV for the full record."
+msgstr ""
+
+#: admin/views/report.php:361
+msgid "No checks have been recorded in this window."
+msgstr ""
+
+#: admin/views/report.php:403
+msgid "Response header baseline"
+msgstr ""
+
+#: admin/views/report.php:405
+msgid "The security headers each payment page was serving when its baseline was accepted, and what it serves now."
+msgstr ""
+
+#: admin/views/report.php:409
+msgid "No header baseline has been recorded yet."
+msgstr ""
+
+#: admin/views/report.php:417
+msgid "Baseline value"
+msgstr ""
+
+#: admin/views/report.php:418
+msgid "Current value"
+msgstr ""
+
+#: admin/views/report.php:420
+msgid "Baseline set"
+msgstr ""
+
+#: admin/views/report.php:434
+msgid "Matches baseline"
+msgstr ""
+
+#: admin/views/report.php:435
+msgid "Changed since baseline"
+msgstr ""
+
+#: admin/views/report.php:449
+msgid "Generated by Dragon Checkout Guard as evidence supporting the site's own PCI DSS assessment; it is not a certification."
+msgstr ""
+
+#: admin/views/saq.php:20
+msgid "Which route applies to you"
+msgstr ""
+
+#: admin/views/saq.php:22
+msgid "PCI SSC FAQ 1588 says an e-commerce merchant that embeds a payment form served by a provider with its own PCI DSS attestation keeps its SAQ A eligibility by confirming its site is not susceptible to attacks from scripts. Two routes are accepted: apply techniques such as those in requirements 6.4.3 and 11.6.1 to your own page, or hold written confirmation from the provider that its embedded form includes those protections when implemented to its instructions. Answer the three questions below and this tab shows which route your answers point at, and what to keep for it."
+msgstr ""
+
+#: admin/views/saq.php:26
+msgid "Read FAQ 1588 at the PCI Security Standards Council"
+msgstr ""
+
+#: admin/views/saq.php:57
+msgid "Save answers"
+msgstr ""
+
+#: admin/views/saq.php:63
+msgid "Answer the three questions and save them to see the route they point at. Your answers are also printed on the evidence report, so an assessor can see the position you are working from."
+msgstr ""
+
+#: admin/views/saq.php:70
+msgid "What to keep"
+msgstr ""
+
+#. translators: %s: UTC date and time the answers were saved.
+#: admin/views/saq.php:82
+msgid "Answers saved %s UTC"
+msgstr ""
+
+#: admin/views/saq.php:92
+msgid "This guide explains which PCI SSC FAQ 1588 route your answers point to. It is guidance, not a determination; your acquirer or assessor decides your SAQ."
+msgstr ""
+
+#: admin/views/settings.php:20
+msgid "Pages in scope"
+msgstr ""
+
+#: admin/views/settings.php:24
+msgid "WooCommerce pages"
+msgstr ""
+
+#: admin/views/settings.php:29
+#: includes/class-scope.php:35
+msgid "Checkout"
+msgstr ""
+
+#: admin/views/settings.php:33
+#: includes/class-scope.php:36
+msgid "Order Pay"
+msgstr ""
+
+#: admin/views/settings.php:37
+#: includes/class-scope.php:37
+msgid "Add Payment Method"
+msgstr ""
+
+#: admin/views/settings.php:41
+#: includes/class-scope.php:38
+msgid "Cart"
+msgstr ""
+
+#: admin/views/settings.php:48
+#: includes/class-admin.php:684
+msgid "Custom payment-page paths"
+msgstr ""
+
+#: admin/views/settings.php:53
+msgid "One path per line, e.g. /pay. A path also matches everything beneath it. Configuring a path is itself the opt-in - custom paths are always watched."
+msgstr ""
+
+#: admin/views/settings.php:60
+msgid "Capture"
+msgstr ""
+
+#: admin/views/settings.php:64
+msgid "Browser collector"
+msgstr ""
+
+#: admin/views/settings.php:68
+msgid "Report scripts that only appear once the page is running in a real browser"
+msgstr ""
+
+#: admin/views/settings.php:71
+msgid "Reports arrive as observations for you to confirm; they never enter the inventory on their own."
+msgstr ""
+
+#: admin/views/settings.php:76
+msgid "Collector token"
+msgstr ""
+
+#: admin/views/settings.php:79
+msgid "issued"
+msgstr ""
+
+#: admin/views/settings.php:81
+msgid "not issued"
+msgstr ""
+
+#: admin/views/settings.php:85
+msgid "Issue a new token when saving"
+msgstr ""
+
+#: admin/views/settings.php:88
+msgid "Rotating invalidates the token immediately. If a full-page cache is serving your payment pages, visitors keep the old token until the cache is cleared and their reports are rejected in the meantime - clear the cache straight after rotating."
+msgstr ""
+
+#: admin/views/settings.php:94
+msgid "Passive capture interval (minutes)"
+msgstr ""
+
+#: admin/views/settings.php:99
+msgid "How often a real visitor pageview is sampled for its registered scripts. Passive capture never buffers the page."
+msgstr ""
+
+#: admin/views/settings.php:106
+msgid "Data"
+msgstr ""
+
+#: admin/views/settings.php:111
+msgid "Event retention (days)"
+msgstr ""
+
+#: admin/views/settings.php:116
+msgid "Applies to discovery, scan and collector events only. Authorisations, revocations and change events are kept - they are the compliance trail."
+msgstr ""
+
+#: admin/views/settings.php:122
+#: includes/class-admin.php:687
+msgid "Redacted query parameters"
+msgstr ""
+
+#: admin/views/settings.php:127
+msgid "One name per line. Values of these query parameters are masked in the src shown throughout the admin. Leave empty to restore the defaults."
+msgstr ""
+
+#: admin/views/settings.php:132
+msgid "On uninstall"
+msgstr ""
+
+#: admin/views/settings.php:136
+msgid "Delete this plugin's tables, options and evidence when it is uninstalled"
+msgstr ""
+
+#: admin/views/settings.php:139
+msgid "Off by default: your script inventory and authorisation history survive an accidental uninstall."
+msgstr ""
+
+#: admin/views/settings.php:147
+msgid "Additional settings"
+msgstr ""
+
+#: admin/views/settings.php:198
+msgid "Save settings"
+msgstr ""
+
+#. translators: %s: script display name.
+#: includes/class-activity-log.php:86
+msgid "Checkout script authorised: %s"
+msgstr ""
+
+#: includes/class-activity-log.php:87
+msgid "Checkout script authorised"
+msgstr ""
+
+#. translators: %s: script display name.
+#: includes/class-activity-log.php:92
+msgid "Checkout script authorisation revoked: %s"
+msgstr ""
+
+#: includes/class-activity-log.php:93
+msgid "Checkout script authorisation revoked"
+msgstr ""
+
+#. translators: %s: script display name.
+#: includes/class-activity-log.php:98
+msgid "Checkout script content changed: %s"
+msgstr ""
+
+#: includes/class-activity-log.php:99
+msgid "Checkout script content changed"
+msgstr ""
+
+#. translators: %s: payment page label.
+#: includes/class-activity-log.php:105
+msgid "Security headers changed: %s"
+msgstr ""
+
+#: includes/class-activity-log.php:106
+msgid "Security headers changed"
+msgstr ""
+
+#: includes/class-activity-log.php:109
+msgid "Checkout script collector ingestion circuit breaker tripped"
+msgstr ""
+
+#: includes/class-admin-actions.php:655
+msgid "The export could not be generated."
+msgstr ""
+
+#. translators: %d: WordPress user id.
+#: includes/class-admin-actions.php:763
+msgid "user #%d"
+msgstr ""
+
+#: includes/class-admin-actions.php:776
+#: includes/class-review-prompt.php:147
+msgid "Permission denied."
+msgstr ""
+
+#. translators: 1: name of the page being scanned, e.g. "Checkout", 2: pages finished, 3: pages in the scan.
+#: includes/class-admin-actions.php:816
+msgid "Scanning %1$s… (%2$s of %3$s)"
+msgstr ""
+
+#. translators: 1: pages finished, 2: pages in the scan.
+#: includes/class-admin-actions.php:826
+msgid "Scanning… (%1$s of %2$s)"
+msgstr ""
+
+#. translators: %s: name of the page being scanned, e.g. "Checkout".
+#: includes/class-admin-actions.php:835
+msgid "Scanning %s…"
+msgstr ""
+
+#: includes/class-admin-actions.php:852
+msgid "You do not have permission to do that."
+msgstr ""
+
+#: includes/class-admin.php:86
+msgid "Checkout Guard"
+msgstr ""
+
+#: includes/class-admin.php:136
+msgid "Scan finished. Reloading…"
+msgstr ""
+
+#: includes/class-admin.php:137
+msgid "No progress reported. Reload the page to see the latest inventory."
+msgstr ""
+
+#: includes/class-admin.php:138
+msgid "Revoke this authorisation? The script goes back to New and will need a fresh justification."
+msgstr ""
+
+#: includes/class-admin.php:139
+msgid "Dismiss every unconfirmed runtime observation? They are deleted, not hidden. Confirmed observations are kept."
+msgstr ""
+
+#: includes/class-admin.php:153
+msgid "Inventory"
+msgstr ""
+
+#: includes/class-admin.php:155
+msgid "Headers"
+msgstr ""
+
+#: includes/class-admin.php:156
+msgid "Assessment guide"
+msgstr ""
+
+#: includes/class-admin.php:173
+msgid "You do not have permission to view this page."
+msgstr ""
+
+#: includes/class-admin.php:347
+msgid "Order Pay only exists for a real order, so a loopback scan cannot reach it. Open a real order-pay URL with capture armed instead."
+msgstr ""
+
+#: includes/class-admin.php:354
+msgid "scan failed"
+msgstr ""
+
+#: includes/class-admin.php:355
+msgid "not scanned"
+msgstr ""
+
+#: includes/class-admin.php:407
+msgid "Only https scripts are fetched"
+msgstr ""
+
+#: includes/class-admin.php:408
+msgid "Host did not resolve"
+msgstr ""
+
+#: includes/class-admin.php:409
+msgid "Host resolves to a private address"
+msgstr ""
+
+#: includes/class-admin.php:410
+msgid "Host temporarily backed off after failures"
+msgstr ""
+
+#: includes/class-admin.php:411
+msgid "Daily fetch budget exhausted; retried tomorrow"
+msgstr ""
+
+#: includes/class-admin.php:412
+msgid "Fetch failed"
+msgstr ""
+
+#. translators: %s: maximum hashed response size, e.g. "2 MB".
+#: includes/class-admin.php:414
+msgid "Response over %s"
+msgstr ""
+
+#: includes/class-admin.php:415
+msgid "Local file not found"
+msgstr ""
+
+#: includes/class-admin.php:416
+msgid "Unsupported file type"
+msgstr ""
+
+#: includes/class-admin.php:431
+msgid "script"
+msgstr ""
+
+#: includes/class-admin.php:432
+msgid "module"
+msgstr ""
+
+#: includes/class-admin.php:433
+msgid "import map"
+msgstr ""
+
+#: includes/class-admin.php:434
+msgid "JSON data"
+msgstr ""
+
+#: includes/class-admin.php:435
+msgid "template"
+msgstr ""
+
+#: includes/class-admin.php:436
+msgid "other"
+msgstr ""
+
+#: includes/class-admin.php:449
+msgid "Subresource Integrity (SRI)"
+msgstr ""
+
+#: includes/class-admin.php:450
+msgid "Hash monitored by this plugin"
+msgstr ""
+
+#: includes/class-admin.php:451
+msgid "Vendor-managed integrity"
+msgstr ""
+
+#: includes/class-admin.php:452
+msgid "Not feasible - justified below"
+msgstr ""
+
+#: includes/class-admin.php:453
+msgid "None yet"
+msgstr ""
+
+#. translators: %s: human-readable time difference, e.g. "2 hours".
+#: includes/class-admin.php:475
+msgid "%s ago"
+msgstr ""
+
+#: includes/class-admin.php:548
+msgid "Discovered"
+msgstr ""
+
+#: includes/class-admin.php:550
+msgid "Authorisation revoked"
+msgstr ""
+
+#: includes/class-admin.php:552
+msgid "Returned to review"
+msgstr ""
+
+#: includes/class-admin.php:553
+msgid "Content changed"
+msgstr ""
+
+#: includes/class-admin.php:554
+msgid "Confirmed into the inventory"
+msgstr ""
+
+#: includes/class-admin.php:555
+msgid "Page checked"
+msgstr ""
+
+#: includes/class-admin.php:556
+msgid "Check failed"
+msgstr ""
+
+#: includes/class-admin.php:557
+msgid "Check record written"
+msgstr ""
+
+#: includes/class-admin.php:558
+msgid "Header baseline recorded"
+msgstr ""
+
+#: includes/class-admin.php:559
+msgid "Headers changed"
+msgstr ""
+
+#: includes/class-admin.php:560
+msgid "New header baseline accepted"
+msgstr ""
+
+#: includes/class-admin.php:561
+msgid "Browser collector paused"
+msgstr ""
+
+#: includes/class-admin.php:562
+msgid "Settings changed"
+msgstr ""
+
+#: includes/class-admin.php:563
+msgid "Browser observations cleared"
+msgstr ""
+
+#: includes/class-admin.php:564
+msgid "Browser observations could not be cleared"
+msgstr ""
+
+#: includes/class-admin.php:685
+msgid "Passive capture interval"
+msgstr ""
+
+#: includes/class-admin.php:686
+msgid "Event retention"
+msgstr ""
+
+#. translators: %s: number of scripts authorised.
+#: includes/class-admin.php:707
+#: includes/class-admin.php:719
+msgid "%s script authorised."
+msgid_plural "%s scripts authorised."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-admin.php:712
+msgid "Add a justification of at least 5 characters - it is the evidence a reviewer reads."
+msgstr ""
+
+#: includes/class-admin.php:713
+msgid "Choose an integrity method."
+msgstr ""
+
+#. translators: %s: number of scripts whose authorisation could not be saved.
+#: includes/class-admin.php:723
+msgid "%s could not be saved and was left unchanged."
+msgid_plural "%s could not be saved and were left unchanged."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-admin.php:728
+msgid "No scripts were selected."
+msgstr ""
+
+#: includes/class-admin.php:729
+msgid "Authorisation revoked. The script is back in New."
+msgstr ""
+
+#: includes/class-admin.php:730
+msgid "Script ignored. It stays in the record but is out of the review queue."
+msgstr ""
+
+#: includes/class-admin.php:731
+msgid "Script returned to New."
+msgstr ""
+
+#: includes/class-admin.php:732
+msgid "Observation confirmed into the inventory."
+msgstr ""
+
+#: includes/class-admin.php:733
+msgid "Inline scripts are confirmed from server capture, not from a browser report. Use Open & capture on the page it was seen on."
+msgstr ""
+
+#: includes/class-admin.php:734
+msgid "The observation was not confirmed. The database write failed; check the site error log and try again."
+msgstr ""
+
+#: includes/class-admin.php:735
+msgid "Observation dismissed."
+msgstr ""
+
+#. translators: %s: number of runtime observations dismissed.
+#: includes/class-admin.php:739
+msgid "%s runtime observation dismissed."
+msgid_plural "%s runtime observations dismissed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-admin.php:744
+msgid "Nothing was dismissed. The database delete failed; check the site error log and try again."
+msgstr ""
+
+#: includes/class-admin.php:745
+msgid "That record no longer exists."
+msgstr ""
+
+#: includes/class-admin.php:746
+msgid "The change could not be saved, so nothing was changed. The database write failed; check the site error log and try again."
+msgstr ""
+
+#: includes/class-admin.php:747
+msgid "Current response headers accepted as the new baseline."
+msgstr ""
+
+#: includes/class-admin.php:748
+msgid "The baseline could not be saved. The database update failed; check the site error log and try again."
+msgstr ""
+
+#: includes/class-admin.php:749
+msgid "No headers have been observed for that page yet. Capture it once first."
+msgstr ""
+
+#: includes/class-admin.php:750
+msgid "Settings saved."
+msgstr ""
+
+#: includes/class-admin.php:751
+msgid "The settings could not be saved. Please try again."
+msgstr ""
+
+#: includes/class-admin.php:752
+msgid "Your settings were saved, but a new collector token could not be issued. Tick the box and save again to retry."
+msgstr ""
+
+#: includes/class-admin.php:759
+msgid "Settings saved. Some values were adjusted."
+msgstr ""
+
+#. translators: %s: comma-separated list of settings field names.
+#: includes/class-admin.php:762
+msgid "Settings saved. Some values were adjusted: %s."
+msgstr ""
+
+#: includes/class-admin.php:767
+msgid "That review date is not a valid date. Use the date picker or leave it blank for 12 months from today. Nothing was authorised."
+msgstr ""
+
+#: includes/class-admin.php:770
+msgid "Settings saved and a new collector token issued. Clear any full-page cache so visitors get the new token."
+msgstr ""
+
+#. translators: %s: comma-separated list of settings field names.
+#: includes/class-admin.php:773
+msgid "Settings saved and a new collector token issued. Clear any full-page cache so visitors get the new token. Some values were adjusted: %s."
+msgstr ""
+
+#: includes/class-admin.php:778
+msgid "Scan queued. Progress appears below as each page is checked."
+msgstr ""
+
+#: includes/class-admin.php:779
+msgid "A scan is already queued or running."
+msgstr ""
+
+#: includes/class-admin.php:780
+msgid "The scan could not be queued. Check that WP-Cron is working on this site."
+msgstr ""
+
+#: includes/class-admin.php:781
+msgid "That page has no fixed URL to open - Order Pay needs a real order, and WooCommerce pages need WooCommerce active."
+msgstr ""
+
+#: includes/class-admin.php:782
+msgid "That page is not in scope."
+msgstr ""
+
+#: includes/class-admin.php:783
+msgid "Answers saved. The route below is guidance only, and it now travels with the evidence report."
+msgstr ""
+
+#: includes/class-admin.php:784
+msgid "Your answers could not be saved, so nothing was changed. Try again, and check the database is writable if it keeps failing."
+msgstr ""
+
+#: includes/class-admin.php:803
+msgid "Settings were not saved: one of the values could not be accepted. Correct it and save again."
+msgstr ""
+
+#. translators: %s: comma-separated list of settings field names.
+#: includes/class-admin.php:809
+msgid "Settings were not saved: %s could not be accepted. A path must belong to this site and contain no spaces. Correct it and save again."
+msgstr ""
+
+#. translators: 1: comma-separated list of settings field names, 2: the entry that was refused, as it was typed.
+#: includes/class-admin.php:816
+msgid "Settings were not saved: %1$s could not be accepted: \"%2$s\". A path must belong to this site and contain no spaces. Correct it and save again."
+msgstr ""
+
+#. translators: %s: must-use plugin directory or file name.
+#: includes/class-attribution.php:118
+msgid "Must-use plugin: %s"
+msgstr ""
+
+#: includes/class-attribution.php:128
+msgid "WordPress Core"
+msgstr ""
+
+#: includes/class-attribution.php:129
+msgid "Uploads"
+msgstr ""
+
+#: includes/class-attribution.php:130
+#: includes/class-export.php:709
+msgid "Inline script"
+msgstr ""
+
+#: includes/class-attribution.php:131
+msgid "Site"
+msgstr ""
+
+#: includes/class-collector.php:266
+msgid "The collector is disabled."
+msgstr ""
+
+#: includes/class-collector.php:304
+msgid "Invalid collector token."
+msgstr ""
+
+#: includes/class-collector.php:322
+msgid "Invalid report payload."
+msgstr ""
+
+#: includes/class-collector.php:352
+msgid "The report could not be stored."
+msgstr ""
+
+#: includes/class-collector.php:513
+msgid "Report too large."
+msgstr ""
+
+#: includes/class-collector.php:527
+msgid "Too many reports."
+msgstr ""
+
+#: includes/class-export.php:279
+msgid "Type"
+msgstr ""
+
+#: includes/class-export.php:280
+msgid "Party"
+msgstr ""
+
+#: includes/class-export.php:289
+msgid "Authorised by"
+msgstr ""
+
+#: includes/class-export.php:290
+msgid "Authorised at"
+msgstr ""
+
+#: includes/class-export.php:292
+msgid "Current hash"
+msgstr ""
+
+#: includes/class-export.php:293
+msgid "Last checked"
+msgstr ""
+
+#: includes/class-export.php:295
+msgid "First seen"
+msgstr ""
+
+#: includes/class-export.php:297
+msgid "Why no hash"
+msgstr ""
+
+#: includes/class-export.php:320
+msgid "Weekly"
+msgstr ""
+
+#: includes/class-export.php:321
+msgid "Manual"
+msgstr ""
+
+#: includes/class-export.php:322
+msgid "Command line"
+msgstr ""
+
+#: includes/class-export.php:323
+msgid "Scheduled"
+msgstr ""
+
+#: includes/class-export.php:338
+msgid "Inline"
+msgstr ""
+
+#: includes/class-export.php:339
+msgid "External"
+msgstr ""
+
+#: includes/class-export.php:354
+msgid "First-party"
+msgstr ""
+
+#: includes/class-export.php:355
+msgid "Third-party"
+msgstr ""
+
+#: includes/class-export.php:370
+msgid "No change"
+msgstr ""
+
+#: includes/class-export.php:371
+msgid "Changes recorded"
+msgstr ""
+
+#: includes/class-export.php:388
+msgid "Dragon Checkout Guard browser collector: part of this site's script-integrity monitoring control"
+msgstr ""
+
+#: includes/class-export.php:389
+msgid "Dragon Checkout Guard browser collector configuration: part of this site's script-integrity monitoring control"
+msgstr ""
+
+#: includes/class-export.php:402
+msgid "Checked at (UTC)"
+msgstr ""
+
+#: includes/class-export.php:403
+msgid "Trigger"
+msgstr ""
+
+#: includes/class-export.php:404
+msgid "Pages in run"
+msgstr ""
+
+#: includes/class-export.php:405
+msgid "Scripts seen"
+msgstr ""
+
+#: includes/class-export.php:406
+msgid "New scripts"
+msgstr ""
+
+#: includes/class-export.php:407
+msgid "Changes found by this check"
+msgstr ""
+
+#: includes/class-export.php:408
+msgid "Scripts still flagged"
+msgstr ""
+
+#: includes/class-export.php:409
+msgid "Headers still flagged"
+msgstr ""
+
+#: includes/class-export.php:410
+msgid "Outcome"
+msgstr ""
+
+#. translators: %s: number of scripts still flagged as changed.
+#: includes/class-export.php:584
+msgid "%s script"
+msgid_plural "%s scripts"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of response headers still flagged as changed.
+#: includes/class-export.php:590
+msgid "%s header"
+msgid_plural "%s headers"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: a script count phrase such as "2 scripts", 2: a header count phrase such as "1 header".
+#: includes/class-export.php:597
+msgid "%1$s and %2$s are still flagged as changed and awaiting review."
+msgstr ""
+
+#. translators: %s: a count phrase such as "2 scripts" or "1 header".
+#: includes/class-export.php:608
+msgid "%s is still flagged as changed and awaiting review."
+msgid_plural "%s are still flagged as changed and awaiting review."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of rows left out of the export.
+#: includes/class-export.php:634
+msgid "[truncated: %s row omitted]"
+msgid_plural "[truncated: %s rows omitted]"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: shown in the first cell of the last row when an export stopped short and the number of remaining rows is not known.
+#: includes/class-export.php:638
+msgid "[truncated: further rows omitted]"
+msgstr ""
+
+#. translators: %s: the inline script's registered handle, or the start of its content fingerprint.
+#: includes/class-export.php:714
+msgid "Inline script (%s)"
+msgstr ""
+
+#: includes/class-export.php:740
+msgid "Dragon Checkout Guard (automatic)"
+msgstr ""
+
+#: includes/class-export.php:746
+msgid "Not recorded"
+msgstr ""
+
+#: includes/class-inline-fingerprint.php:72
+msgid "[preview unavailable]"
+msgstr ""
+
+#: includes/class-installer.php:440
+msgid "Dragon Checkout Guard could not create its database tables. Check the database user can CREATE TABLE and reload this page to retry."
+msgstr ""
+
+#: includes/class-installer.php:442
+msgid "Dragon Checkout Guard could not schedule its scan jobs. Check WP-Cron is not disabled and reload this page to retry."
+msgstr ""
+
+#: includes/class-installer.php:444
+msgid "Dragon Checkout Guard could not save its schema version. Check the options table is writable and reload this page to retry."
+msgstr ""
+
+#: includes/class-installer.php:446
+msgid "Dragon Checkout Guard did not finish installing. Reload this page to retry."
+msgstr ""
+
+#: includes/class-known-providers.php:48
+msgid "A tag manager can inject any script into the payment page; every tag it loads must be individually justified. Consider excluding this container from checkout."
+msgstr ""
+
+#: includes/class-known-providers.php:57
+msgid "A chat widget can read the page it runs on. Keep it off the pages where card details are entered unless support genuinely needs it there."
+msgstr ""
+
+#: includes/class-known-providers.php:101
+msgid "Payment form and tokenisation"
+msgstr ""
+
+#: includes/class-known-providers.php:102
+msgid "Loaded by the Stripe gateway to render hosted card fields and tokenise card data on Stripe's origin; cannot be pinned with SRI (Stripe rotates the bundle)"
+msgstr ""
+
+#: includes/class-known-providers.php:113
+msgid "Fraud signals for the payment"
+msgstr ""
+
+#: includes/class-known-providers.php:114
+msgid "Loaded by Stripe to collect device signals for Stripe Radar's fraud decision on this payment; the bundle is served and rotated by Stripe, so it is not pinned with SRI."
+msgstr ""
+
+#: includes/class-known-providers.php:125
+msgid "Payment buttons and approval flow"
+msgstr ""
+
+#: includes/class-known-providers.php:126
+msgid "Loaded by the PayPal gateway to render the PayPal buttons and run the approval flow on PayPal's own origin; PayPal builds this bundle per request, so it is not pinned with SRI."
+msgstr ""
+
+#: includes/class-known-providers.php:137
+msgid "Hosted card fields and tokenisation"
+msgstr ""
+
+#: includes/class-known-providers.php:138
+msgid "Loaded by the Braintree gateway to render hosted card fields and exchange card details for a payment nonce on Braintree's origin; the bundle is versioned and updated by Braintree."
+msgstr ""
+
+#: includes/class-known-providers.php:149
+msgid "Drop-in payment component"
+msgstr ""
+
+#: includes/class-known-providers.php:150
+msgid "Loaded by the Adyen gateway to render the drop-in payment component so card details are entered against Adyen's origin; the bundle is versioned and updated by Adyen."
+msgstr ""
+
+#: includes/class-known-providers.php:161
+msgid "Klarna payment options and messaging"
+msgstr ""
+
+#: includes/class-known-providers.php:162
+msgid "Loaded by the Klarna gateway to render Klarna's payment options and on-site messaging; the bundle is served and updated by Klarna."
+msgstr ""
+
+#: includes/class-known-providers.php:173
+msgid "Hosted card component"
+msgstr ""
+
+#: includes/class-known-providers.php:174
+msgid "Loaded by the Mollie gateway to render Mollie's hosted card component so card details are entered against Mollie's origin; the bundle is served and updated by Mollie."
+msgstr ""
+
+#: includes/class-known-providers.php:185
+msgid "Hosted card form and tokenisation"
+msgstr ""
+
+#: includes/class-known-providers.php:186
+msgid "Loaded by the Square gateway to render Square's hosted card form and tokenise card details on Square's origin; the bundle is served and updated by Square."
+msgstr ""
+
+#: includes/class-known-providers.php:197
+msgid "Google Pay button and payment sheet"
+msgstr ""
+
+#: includes/class-known-providers.php:198
+msgid "Loaded to offer Google Pay at checkout: it renders the Google Pay button and opens the payment sheet, and the bundle is served and updated by Google."
+msgstr ""
+
+#: includes/class-known-providers.php:209
+msgid "Apple Pay button and payment sheet"
+msgstr ""
+
+#: includes/class-known-providers.php:210
+msgid "Loaded to offer Apple Pay at checkout: it renders the Apple Pay button and opens the payment sheet, and the bundle is served and updated by Apple."
+msgstr ""
+
+#: includes/class-known-providers.php:221
+msgid "Payment fields and tokenisation"
+msgstr ""
+
+#: includes/class-known-providers.php:222
+msgid "Shipped by the WooPayments plugin to render the payment fields and tokenise card details; it is served from this site and updated with the plugin."
+msgstr ""
+
+#: includes/class-known-providers.php:233
+msgid "Store front end"
+msgstr ""
+
+#: includes/class-known-providers.php:234
+msgid "Shipped by WooCommerce core; updated with the plugin"
+msgstr ""
+
+#: includes/class-known-providers.php:245
+msgid "Tag container"
+msgstr ""
+
+#: includes/class-known-providers.php:246
+msgid "Loaded to run the site's Google Tag Manager container. Record which tags the container is allowed to load on the payment pages, and review it again whenever the container changes."
+msgstr ""
+
+#: includes/class-known-providers.php:257
+msgid "Site analytics"
+msgstr ""
+
+#: includes/class-known-providers.php:258
+msgid "Loaded to record page and event analytics. It is not needed to take a payment, so drop it from the payment pages unless the measurement is genuinely required there."
+msgstr ""
+
+#: includes/class-known-providers.php:269
+msgid "Advertising measurement"
+msgstr ""
+
+#: includes/class-known-providers.php:270
+msgid "Loaded to measure advertising conversions. It is not needed to take a payment, so drop it from the payment pages unless the measurement is genuinely required there."
+msgstr ""
+
+#: includes/class-known-providers.php:281
+msgid "Session recording and heatmaps"
+msgstr ""
+
+#: includes/class-known-providers.php:282
+msgid "Loaded to record sessions and build heatmaps. It is not needed to take a payment; if it stays on the payment pages, confirm every input is masked."
+msgstr ""
+
+#: includes/class-known-providers.php:284
+msgid "Session recording on a payment page records keystrokes; confirm it is masked or excluded"
+msgstr ""
+
+#: includes/class-known-providers.php:293
+#: includes/class-known-providers.php:305
+#: includes/class-known-providers.php:317
+msgid "Customer chat widget"
+msgstr ""
+
+#: includes/class-known-providers.php:294
+msgid "Loaded to offer live chat support during checkout; the widget is served and updated by Intercom."
+msgstr ""
+
+#: includes/class-known-providers.php:306
+msgid "Loaded to offer live chat support during checkout; the widget is served and updated by Zendesk."
+msgstr ""
+
+#: includes/class-known-providers.php:318
+msgid "Loaded to offer live chat support during checkout; the widget is served and updated by LiveChat."
+msgstr ""
+
+#: includes/class-known-providers.php:329
+msgid "Device fingerprinting for fraud checks"
+msgstr ""
+
+#: includes/class-known-providers.php:330
+msgid "Loaded by the fraud-screening service to profile the device behind the order before the payment is taken; the bundle is served and updated by the vendor."
+msgstr ""
+
+#: includes/class-known-providers.php:422
+msgid "Payment"
+msgstr ""
+
+#: includes/class-known-providers.php:423
+msgid "WordPress"
+msgstr ""
+
+#: includes/class-known-providers.php:424
+msgid "Fraud checks"
+msgstr ""
+
+#: includes/class-known-providers.php:425
+msgid "Tag manager"
+msgstr ""
+
+#: includes/class-known-providers.php:426
+msgid "Analytics"
+msgstr ""
+
+#: includes/class-known-providers.php:427
+msgid "Chat"
+msgstr ""
+
+#: includes/class-loopback.php:48
+msgid "No loopback URL is available for this page."
+msgstr ""
+
+#: includes/class-loopback.php:57
+msgid "The page URL is not on this site."
+msgstr ""
+
+#. translators: %d: HTTP status code.
+#: includes/class-loopback.php:97
+msgid "Loopback request was redirected (HTTP %d). The page may need a cart or a signed-in session, which a scan cannot supply; it is still captured passively when a real shopper visits it."
+msgstr ""
+
+#. translators: %d: HTTP status code.
+#: includes/class-loopback.php:112
+msgid "Loopback request returned HTTP %d."
+msgstr ""
+
+#. translators: %s: maximum response size, e.g. "5 MB".
+#: includes/class-loopback.php:134
+msgid "The page response is larger than %s, so the scan only received part of it. It was not parsed: a partly read page would under-report the scripts it loads. Anything the page recorded for itself while serving the request is still in the inventory."
+msgstr ""
+
+#: includes/class-observations.php:328
+msgid "Inline scripts are confirmed from server capture, not from a browser report."
+msgstr ""
+
+#: includes/class-observations.php:342
+#: includes/class-observations.php:354
+msgid "The observation could not be promoted; the database write failed."
+msgstr ""
+
+#: includes/class-plugin.php:106
+msgid "This site uses Dragon Checkout Guard to record the scripts and response headers loaded on its own checkout pages, as evidence supporting its PCI DSS 6.4.3 / 11.6.1 assessment. It stores script URLs, script content hashes and response-header values, plus which administrator authorised or revoked a script - never a visitor&#8217;s name, email, IP address or any other personal data. The anonymous browser collector&#8217;s per-address rate limit is keyed on a keyed hash of the address and kept in a transient for two minutes; on sites without a persistent object cache that transient lives in the options table for that time. Inline script previews are stored with sensitive values redacted."
+msgstr ""
+
+#: includes/class-pro-pointer.php:145
+msgid "Upgrade to Pro"
+msgstr ""
+
+#: includes/class-pro-pointer.php:159
+msgid "Need alerts, a review trail and an evidence pack for your assessor?"
+msgstr ""
+
+#: includes/class-pro-pointer.php:161
+msgid "See Dragon Checkout Guard Pro"
+msgstr ""
+
+#: includes/class-pro-pointer.php:175
+msgid "Dragon Checkout Guard is doing its job."
+msgstr ""
+
+#: includes/class-pro-pointer.php:176
+msgid "Dragon Checkout Guard Pro adds a tamper-evident evidence ledger, alerts with a named owner and delivery log, a review queue that links drift to plugin updates, a daily check cadence backed by a targeted risk analysis, a provider confirmation tracker and a branded evidence pack."
+msgstr ""
+
+#: includes/class-pro-pointer.php:179
+msgid "See what Pro adds"
+msgstr ""
+
+#: includes/class-pro-pointer.php:180
+msgid "Not now"
+msgstr ""
+
+#: includes/class-pro-pointer.php:181
+#: includes/class-review-prompt.php:136
+msgid "No thanks"
+msgstr ""
+
+#: includes/class-pro-pointer.php:192
+msgid "You are not allowed to do that."
+msgstr ""
+
+#: includes/class-review-prompt.php:130
+msgid "Is Dragon Checkout Guard earning its keep?"
+msgstr ""
+
+#: includes/class-review-prompt.php:131
+msgid "A short review on WordPress.org helps other people find it. It takes about a minute, and we read every one."
+msgstr ""
+
+#: includes/class-review-prompt.php:134
+msgid "Leave a review"
+msgstr ""
+
+#: includes/class-review-prompt.php:135
+msgid "Maybe later"
+msgstr ""
+
+#: includes/class-saq-guide.php:52
+msgid "How does your payment page take card details?"
+msgstr ""
+
+#: includes/class-saq-guide.php:53
+msgid "Answer for the page the customer pays on, as your gateway documentation describes the integration."
+msgstr ""
+
+#: includes/class-saq-guide.php:55
+msgid "The provider's payment form is embedded in my page, in an iframe or as hosted fields"
+msgstr ""
+
+#: includes/class-saq-guide.php:56
+msgid "The customer is sent to the provider's own page to pay, then comes back"
+msgstr ""
+
+#: includes/class-saq-guide.php:57
+msgid "Card fields are part of my own page and my site handles what is typed into them"
+msgstr ""
+
+#: includes/class-saq-guide.php:58
+#: includes/class-saq-guide.php:67
+#: includes/class-saq-guide.php:76
+msgid "I am not sure"
+msgstr ""
+
+#: includes/class-saq-guide.php:62
+msgid "Has your payment provider given you written confirmation that its embedded form includes protections against script attacks?"
+msgstr ""
+
+#: includes/class-saq-guide.php:63
+msgid "FAQ 1588 means a written statement from the provider covering its form when it is implemented to the provider's instructions, not a general assurance page."
+msgstr ""
+
+#: includes/class-saq-guide.php:65
+msgid "Yes, I have that in writing"
+msgstr ""
+
+#: includes/class-saq-guide.php:71
+msgid "Does your own page ever receive, handle or store card data?"
+msgstr ""
+
+#: includes/class-saq-guide.php:72
+msgid "Including any script of yours that can read the card fields, and any custom field that collects a card number."
+msgstr ""
+
+#: includes/class-saq-guide.php:74
+msgid "No, card data goes straight to the provider"
+msgstr ""
+
+#: includes/class-saq-guide.php:75
+msgid "Yes, at some point it does"
+msgstr ""
+
+#: includes/class-saq-guide.php:172
+msgid "Not answered"
+msgstr ""
+
+#: includes/class-saq-guide.php:193
+msgid "Fully outsourced: the customer pays on the provider's page"
+msgstr ""
+
+#: includes/class-saq-guide.php:194
+msgid "Fully outsourced (redirect): the eligibility script criterion does not apply to you, and assessors still expect the parent page monitored; this plugin's weekly record covers that."
+msgstr ""
+
+#: includes/class-saq-guide.php:196
+msgid "Keep the weekly check record for the page that sends the customer to your provider."
+msgstr ""
+
+#: includes/class-saq-guide.php:197
+msgid "Keep the script inventory for that page, so a new script arriving on it is something you noticed rather than something you were told about."
+msgstr ""
+
+#: includes/class-saq-guide.php:198
+msgid "Keep the response header baselines alongside it."
+msgstr ""
+
+#: includes/class-saq-guide.php:199
+msgid "Ask your acquirer which SAQ your setup calls for."
+msgstr ""
+
+#: includes/class-saq-guide.php:206
+msgid "Route 2: written confirmation from your payment provider"
+msgstr ""
+
+#: includes/class-saq-guide.php:207
+msgid "Route 2 (written TPSP confirmation) plus this plugin's inventory as belt and braces."
+msgstr ""
+
+#: includes/class-saq-guide.php:209
+msgid "Keep the provider's written confirmation that its embedded payment form includes protections against script attacks when implemented to its instructions."
+msgstr ""
+
+#: includes/class-saq-guide.php:210
+msgid "Keep a record that your integration follows those instructions, including any option the provider requires."
+msgstr ""
+
+#: includes/class-saq-guide.php:211
+msgid "Export the script inventory and the weekly check record from this plugin as supporting evidence for the page the form sits in."
+msgstr ""
+
+#: includes/class-saq-guide.php:212
+msgid "Ask for the confirmation again whenever you change provider, plan or integration method."
+msgstr ""
+
+#: includes/class-saq-guide.php:219
+msgid "Route 1: your own evidence for the page the form sits in"
+msgstr ""
+
+#: includes/class-saq-guide.php:220
+msgid "Route 1: you confirm the site is not susceptible to script attacks using 6.4.3/11.6.1 techniques on the parent page. This plugin's inventory, authorisations and weekly check record are that evidence."
+msgstr ""
+
+#: includes/class-saq-guide.php:222
+msgid "Authorise every script on the payment page with a written business justification (requirement 6.4.3)."
+msgstr ""
+
+#: includes/class-saq-guide.php:223
+msgid "Record the integrity method you rely on for each authorised script (requirement 6.4.3)."
+msgstr ""
+
+#: includes/class-saq-guide.php:224
+msgid "Keep the weekly check record showing the page was reviewed at least every seven days (requirement 11.6.1)."
+msgstr ""
+
+#: includes/class-saq-guide.php:225
+msgid "Clear anything sitting in New or Changed before the next review, so the record shows a page that was looked at rather than one that was scanned."
+msgstr ""
+
+#: includes/class-saq-guide.php:226
+msgid "Hand your assessor the evidence report, which carries the inventory, the check record and the header baselines together."
+msgstr ""
+
+#: includes/class-saq-guide.php:233
+msgid "Your page is in scope for the full requirements"
+msgstr ""
+
+#: includes/class-saq-guide.php:234
+msgid "Your page handles card data: 6.4.3 and 11.6.1 apply in full (SAQ A-EP or SAQ D). This plugin's records support both; confirm the SAQ with your acquirer."
+msgstr ""
+
+#: includes/class-saq-guide.php:236
+msgid "Authorise every script on the payment page with a justification and an integrity method (requirement 6.4.3)."
+msgstr ""
+
+#: includes/class-saq-guide.php:237
+msgid "Keep the weekly check record and act on every change it reports (requirement 11.6.1)."
+msgstr ""
+
+#: includes/class-saq-guide.php:238
+msgid "Expect requirements well beyond scripts: SAQ A-EP and SAQ D cover much more of the site than this plugin records."
+msgstr ""
+
+#: includes/class-saq-guide.php:239
+msgid "Ask your acquirer which SAQ your setup calls for before you start filling one in."
+msgstr ""
+
+#: includes/class-saq-guide.php:246
+msgid "Not enough detail to point at a route yet"
+msgstr ""
+
+#: includes/class-saq-guide.php:247
+msgid "Your answers do not point at one route. Your gateway's integration documentation is where to look: it says whether the payment form is embedded in your page, whether the customer is sent to the provider to pay, and whether anything on your page can read the card fields."
+msgstr ""
+
+#: includes/class-saq-guide.php:249
+msgid "Check the gateway's integration documentation for how its payment form reaches the customer."
+msgstr ""
+
+#: includes/class-saq-guide.php:250
+msgid "Ask the provider whether it issues written confirmation that its embedded form includes protections against script attacks."
+msgstr ""
+
+#: includes/class-saq-guide.php:251
+msgid "Keep capturing the payment page meanwhile: the inventory, the authorisations and the weekly check record are worth having on every route."
+msgstr ""
+
+#. translators: %s: number of integrity results.
+#: includes/class-scanner.php:197
+msgid "%s integrity result could not be recorded."
+msgid_plural "%s integrity results could not be recorded."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-scanner.php:362
+msgid "The evidence record for this scan could not be written."
+msgstr ""
+
+#: includes/class-scanner.php:512
+#: includes/class-server-capture.php:1323
+msgid "Response headers could not be recorded."
+msgstr ""
+
+#: includes/class-scanner.php:556
+msgid "Some scripts on the page could not be recorded."
+msgstr ""
+
+#: includes/class-server-capture.php:318
+msgid "Could not start output buffering; captured the registry only."
+msgstr ""
+
+#: includes/class-server-capture.php:812
+#: includes/class-server-capture.php:847
+msgid "A script seen on the page could not be recorded."
+msgstr ""
+
+#: includes/class-server-capture.php:836
+msgid "The collector's own authorisation record could not be written."
+msgstr ""
+
+#: includes/class-site-health.php:77
+msgid "Payment page check record"
+msgstr ""
+
+#: includes/class-site-health.php:82
+msgid "Scripts on your payment pages"
+msgstr ""
+
+#: includes/class-site-health.php:87
+msgid "Payment page response headers"
+msgstr ""
+
+#: includes/class-site-health.php:194
+msgid "Your payment pages were checked within the last eight days"
+msgstr ""
+
+#. translators: %s: date and time of the last recorded check, in UTC.
+#: includes/class-site-health.php:197
+msgid "The last check of your payment pages was recorded on %s UTC. Each completed check is kept as a dated record of what was running on the pages at the time."
+msgstr ""
+
+#: includes/class-site-health.php:201
+#: includes/class-site-health.php:245
+msgid "Review the script inventory"
+msgstr ""
+
+#: includes/class-site-health.php:206
+msgid "No completed check has been recorded yet, so there is nothing on file showing what runs on your payment pages. Run a scan to start the record."
+msgstr ""
+
+#. translators: %s: date and time of the last recorded check, in UTC.
+#: includes/class-site-health.php:209
+msgid "The last check of your payment pages was recorded on %s UTC, more than eight days ago. The weekly scan may have stopped running: check that WP-Cron is working on this site, or run a scan now."
+msgstr ""
+
+#: includes/class-site-health.php:216
+msgid "Your payment pages have not been checked recently"
+msgstr ""
+
+#: includes/class-site-health.php:219
+msgid "Run a scan now"
+msgstr ""
+
+#: includes/class-site-health.php:242
+msgid "Every script on your payment pages has been reviewed"
+msgstr ""
+
+#: includes/class-site-health.php:243
+msgid "No script seen on your payment pages is waiting for review, and none has changed since it was authorised. A newly seen script is listed here until you authorise or ignore it."
+msgstr ""
+
+#. translators: %s: number of scripts awaiting review.
+#: includes/class-site-health.php:254
+msgid "Scripts awaiting review: %s. Check what each one is and why it loads on a payment page, then authorise it or ignore it."
+msgstr ""
+
+#. translators: %s: number of scripts whose content changed since authorisation.
+#: includes/class-site-health.php:262
+msgid "Scripts that have changed since they were authorised: %s. Check what changed, then re-authorise each one or put the version you authorised back."
+msgstr ""
+
+#: includes/class-site-health.php:268
+msgid "Scripts on your payment pages need your attention"
+msgstr ""
+
+#: includes/class-site-health.php:270
+msgid "Scripts on your payment pages are waiting for review"
+msgstr ""
+
+#: includes/class-site-health.php:272
+msgid "Scripts on your payment pages have changed since they were authorised"
+msgstr ""
+
+#: includes/class-site-health.php:282
+msgid "Review the new scripts"
+msgstr ""
+
+#: includes/class-site-health.php:283
+msgid "Review every changed script"
+msgstr ""
+
+#: includes/class-site-health.php:307
+msgid "Your payment page headers match their baseline"
+msgstr ""
+
+#: includes/class-site-health.php:308
+msgid "No monitored response header on your payment pages has changed since its baseline was recorded."
+msgstr ""
+
+#: includes/class-site-health.php:310
+msgid "Review the recorded headers"
+msgstr ""
+
+#: includes/class-site-health.php:317
+msgid "Your payment page headers have changed"
+msgstr ""
+
+#. translators: %s: number of headers that have changed since their baseline.
+#: includes/class-site-health.php:320
+msgid "Headers changed since their baseline: %s. A moved Content-Security-Policy or missing security header can widen what a payment page is allowed to load, so check each change and confirm the new value or put the old one back."
+msgstr ""
+
+#: includes/class-site-health.php:324
+msgid "Review the header changes"
+msgstr ""
+
+#: includes/class-site-health.php:367
+msgid "Payments"
+msgstr ""

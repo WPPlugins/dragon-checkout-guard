@@ -94,13 +94,20 @@ class Export {
 	 * what `Script_Store::pages_for()` returned, and the two maps carry the
 	 * lookups that would otherwise need a database.
 	 *
+	 * With `$machine` set the rows are for the CSV: every coded column
+	 * (pages, source, status, integrity method, integrity error) carries
+	 * its raw stored code, so the file reads the same on every site
+	 * whatever its language. Without it the coded columns carry the
+	 * translated labels the printable report and the Pro pack display.
+	 *
 	 * @param array<int,array<string,mixed>>                 $scripts     `dcg_scripts` rows.
 	 * @param array<int,array<string,array<int,string>>>     $pages_for   Script id => page key => source types.
 	 * @param array<int,string>                              $user_names  User id => display name.
 	 * @param array<string,string>                           $page_labels Page key => label.
+	 * @param bool                                           $machine     Raw codes for the CSV instead of labels.
 	 * @return array<int,array<string,string>>
 	 */
-	public static function inventory_rows( array $scripts, array $pages_for, array $user_names = array(), array $page_labels = array() ): array {
+	public static function inventory_rows( array $scripts, array $pages_for, array $user_names = array(), array $page_labels = array(), bool $machine = false ): array {
 		$rows = array();
 
 		foreach ( $scripts as $script ) {
@@ -117,7 +124,7 @@ class Export {
 
 			foreach ( array_keys( $pages_for[ $id ] ?? array() ) as $page_key ) {
 				$page_key = (string) $page_key;
-				$pages[]  = (string) ( $page_labels[ $page_key ] ?? $page_key );
+				$pages[]  = $machine ? $page_key : (string) ( $page_labels[ $page_key ] ?? $page_key );
 			}
 
 			// Revoking and ignoring move the status and leave the
@@ -134,23 +141,23 @@ class Export {
 				'script'                   => self::script_label( $script ),
 				'type'                     => '' === $src ? 'inline' : 'external',
 				'party'                    => 0 === strpos( $attribution, 'external:' ) ? 'third-party' : 'first-party',
-				'pages'                    => implode( ', ', $pages ),
-				'source'                   => '' === $attribution ? '' : Attribution::label( $attribution ),
+				'pages'                    => implode( $machine ? ', ' : wp_get_list_item_separator(), $pages ),
+				'source'                   => '' === $attribution || $machine ? $attribution : Attribution::label( $attribution ),
 				'provider'                 => $authorised ? self::text( $script['provider'] ?? '' ) : '',
 				'owner'                    => $authorised ? self::text( $script['owner'] ?? '' ) : '',
 				'business_purpose'         => $authorised ? self::text( $script['business_purpose'] ?? '' ) : '',
 				'justification'            => $authorised ? self::text( $script['justification'] ?? '' ) : '',
-				'status'                   => Admin::status_label( (string) ( $script['status'] ?? '' ) ),
+				'status'                   => $machine ? (string) ( $script['status'] ?? '' ) : Admin::status_label( (string) ( $script['status'] ?? '' ) ),
 				'changed_since_authorised' => $authorised ? ( empty( $script['content_hash_changed'] ) ? 'no' : 'yes' ) : '',
 				'authorised_by'            => self::authoriser( $script, $user_names ),
 				'authorised_at'            => $authorised ? self::moment( $script['authorised_at'] ?? '' ) : '',
-				'integrity_method'         => $authorised ? Admin::integrity_label( (string) ( $script['integrity_method'] ?? '' ) ) : '',
+				'integrity_method'         => $authorised ? ( $machine ? (string) ( $script['integrity_method'] ?? '' ) : Admin::integrity_label( (string) ( $script['integrity_method'] ?? '' ) ) ) : '',
 				'current_hash'             => self::text( $script['content_hash'] ?? '' ),
 				'last_checked'             => self::moment( $script['integrity_checked_at'] ?? '' ),
 				'review_due'               => $authorised ? self::day( $script['review_due_at'] ?? '' ) : '',
 				'first_seen'               => self::moment( $script['first_seen'] ?? '' ),
 				'last_seen'                => self::moment( $script['last_seen'] ?? '' ),
-				'integrity_error'          => '' === $error ? '' : Admin::integrity_error_label( $error ),
+				'integrity_error'          => '' === $error || $machine ? $error : Admin::integrity_error_label( $error ),
 			);
 		}
 
@@ -297,8 +304,8 @@ class Export {
 	 * The same words the Pro add-on prints for the same values, so a site
 	 * running both does not call one run "cli" on one page and "Command
 	 * line" on another. A trigger nothing knows about - an add-on calling
-	 * `Scanner::run()` with its own word - is humanised rather than printed
-	 * raw. The CSV keeps the raw value: it is filed as evidence and read
+	 * `Scanner::run()` with its own word - is shown as that word, since a
+	 * guessed English rewrite of it would not translate. The CSV keeps the raw value: it is filed as evidence and read
 	 * back by machines.
 	 *
 	 * @param string $trigger Trigger as `Scanner::run()` was called with it.
@@ -316,7 +323,73 @@ class Export {
 			'scheduled' => __( 'Scheduled', 'dragon-checkout-guard' ),
 		);
 
-		return $labels[ $trigger ] ?? ucfirst( str_replace( '_', ' ', $trigger ) );
+		return $labels[ $trigger ] ?? $trigger;
+	}
+
+	/**
+	 * The human name for an inventory row's `type`, for the printable
+	 * report. The CSV keeps the raw value, like trigger_label()'s.
+	 *
+	 * @param string $type 'inline' or 'external'.
+	 * @return string Already-localised plain text; escape it at the echo site.
+	 */
+	public static function type_label( string $type ): string {
+		$labels = array(
+			'inline'   => __( 'Inline', 'dragon-checkout-guard' ),
+			'external' => __( 'External', 'dragon-checkout-guard' ),
+		);
+
+		return $labels[ $type ] ?? $type;
+	}
+
+	/**
+	 * The human name for an inventory row's `party`, for the printable
+	 * report.
+	 *
+	 * @param string $party 'first-party' or 'third-party'.
+	 * @return string Already-localised plain text; escape it at the echo site.
+	 */
+	public static function party_label( string $party ): string {
+		$labels = array(
+			'first-party' => __( 'First-party', 'dragon-checkout-guard' ),
+			'third-party' => __( 'Third-party', 'dragon-checkout-guard' ),
+		);
+
+		return $labels[ $party ] ?? $party;
+	}
+
+	/**
+	 * The human name for a check-record row's `outcome`, for the printable
+	 * report.
+	 *
+	 * @param string $outcome 'no change' or 'changes recorded'.
+	 * @return string Already-localised plain text; escape it at the echo site.
+	 */
+	public static function outcome_label( string $outcome ): string {
+		$labels = array(
+			'no change'        => __( 'No change', 'dragon-checkout-guard' ),
+			'changes recorded' => __( 'Changes recorded', 'dragon-checkout-guard' ),
+		);
+
+		return $labels[ $outcome ] ?? $outcome;
+	}
+
+	/**
+	 * A stored justification for display. The two the plugin writes onto
+	 * its own collector rows are kept in English in the database (see
+	 * `Script_Store::COLLECTOR_JUSTIFICATION`) and translated here; anything
+	 * a person typed is returned as typed.
+	 *
+	 * @param string $justification Stored justification.
+	 * @return string Already-localised plain text; escape it at the echo site.
+	 */
+	public static function justification_label( string $justification ): string {
+		$labels = array(
+			Script_Store::COLLECTOR_JUSTIFICATION        => __( "Dragon Checkout Guard browser collector: part of this site's script-integrity monitoring control", 'dragon-checkout-guard' ),
+			Script_Store::COLLECTOR_CONFIG_JUSTIFICATION => __( "Dragon Checkout Guard browser collector configuration: part of this site's script-integrity monitoring control", 'dragon-checkout-guard' ),
+		);
+
+		return $labels[ $justification ] ?? $justification;
 	}
 
 	/**
@@ -342,9 +415,10 @@ class Export {
 	 * Collect the inventory: every registry row, with the page map, the page
 	 * labels and the authorising users resolved.
 	 *
+	 * @param bool $machine Raw codes for the CSV; see inventory_rows().
 	 * @return array{rows:array<int,array<string,string>>,total:int,truncated:bool}
 	 */
-	public static function inventory(): array {
+	public static function inventory( bool $machine = false ): array {
 		$scripts = array();
 		$paged   = 1;
 
@@ -383,7 +457,8 @@ class Export {
 				$scripts,
 				Script_Store::pages_for( $ids ),
 				self::user_names( $scripts ),
-				Scope::page_keys()
+				Scope::page_keys(),
+				$machine
 			),
 			'total'     => $total,
 			'truncated' => $total > count( $scripts ),
@@ -555,9 +630,9 @@ class Export {
 
 		$row[ $first ] = $omitted > 0
 			? sprintf(
-				/* translators: %d: number of rows left out of the export. */
-				__( '[truncated: %d rows omitted]', 'dragon-checkout-guard' ),
-				$omitted
+				/* translators: %s: number of rows left out of the export. */
+				_n( '[truncated: %s row omitted]', '[truncated: %s rows omitted]', $omitted, 'dragon-checkout-guard' ),
+				number_format_i18n( $omitted )
 			)
 			/* translators: shown in the first cell of the last row when an export stopped short and the number of remaining rows is not known. */
 			: __( '[truncated: further rows omitted]', 'dragon-checkout-guard' );

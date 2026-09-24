@@ -93,7 +93,7 @@ foreach ( $dragoncheckoutguard_row_pages as $dragoncheckoutguard_source_types ) 
 		<?php endif; ?>
 
 		<?php if ( '' !== $dragoncheckoutguard_row_kind && 'script' !== $dragoncheckoutguard_row_kind ) : ?>
-			<?php Admin::pill( 'info', $dragoncheckoutguard_row_kind ); ?>
+			<?php Admin::pill( 'info', Admin::kind_label( $dragoncheckoutguard_row_kind ) ); ?>
 		<?php endif; ?>
 
 		<?php if ( ! empty( $dragoncheckoutguard_row['handle'] ) ) : ?>
@@ -296,7 +296,7 @@ foreach ( $dragoncheckoutguard_row_pages as $dragoncheckoutguard_source_types ) 
 				<?php if ( 'authorised' === $dragoncheckoutguard_row_status ) : ?>
 					<h4><?php esc_html_e( 'Authorisation', 'dragon-checkout-guard' ); ?></h4>
 					<ul class="dragoncheckoutguard-kv">
-						<li><span><?php esc_html_e( 'Justification', 'dragon-checkout-guard' ); ?></span> <?php echo esc_html( (string) $dragoncheckoutguard_row['justification'] ); ?></li>
+						<li><span><?php esc_html_e( 'Justification', 'dragon-checkout-guard' ); ?></span> <?php echo esc_html( Export::justification_label( (string) $dragoncheckoutguard_row['justification'] ) ); ?></li>
 						<li><span><?php esc_html_e( 'Owner', 'dragon-checkout-guard' ); ?></span> <?php echo esc_html( (string) $dragoncheckoutguard_row['owner'] ); ?></li>
 						<li><span><?php esc_html_e( 'Business purpose', 'dragon-checkout-guard' ); ?></span> <?php echo esc_html( (string) $dragoncheckoutguard_row['business_purpose'] ); ?></li>
 						<li><span><?php esc_html_e( 'Provider', 'dragon-checkout-guard' ); ?></span> <?php echo esc_html( (string) $dragoncheckoutguard_row['provider'] ); ?></li>

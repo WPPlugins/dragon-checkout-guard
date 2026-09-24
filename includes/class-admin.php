@@ -133,8 +133,6 @@ class Admin {
 				'maxPolls'     => 200,
 				'strings'      => array(
 					'scanning'          => __( 'Scanning…', 'dragon-checkout-guard' ),
-					/* translators: %s: name of the page being scanned, e.g. "Checkout". */
-					'scanningPage'      => __( 'Scanning %s…', 'dragon-checkout-guard' ),
 					'scanFinished'      => __( 'Scan finished. Reloading…', 'dragon-checkout-guard' ),
 					'scanStalled'       => __( 'No progress reported. Reload the page to see the latest inventory.', 'dragon-checkout-guard' ),
 					'confirmRevoke'     => __( 'Revoke this authorisation? The script goes back to New and will need a fresh justification.', 'dragon-checkout-guard' ),
@@ -422,6 +420,26 @@ class Admin {
 	}
 
 	/**
+	 * The human name for a stored script `kind` other than a plain script,
+	 * for the pill the inventory shows beside it.
+	 *
+	 * @param string $kind One of the `Html_Parser` kinds.
+	 * @return string Already-localised plain text; escape it at the echo site.
+	 */
+	public static function kind_label( string $kind ): string {
+		$labels = array(
+			'script'    => __( 'script', 'dragon-checkout-guard' ),
+			'module'    => __( 'module', 'dragon-checkout-guard' ),
+			'importmap' => __( 'import map', 'dragon-checkout-guard' ),
+			'json'      => __( 'JSON data', 'dragon-checkout-guard' ),
+			'template'  => __( 'template', 'dragon-checkout-guard' ),
+			'other'     => __( 'other', 'dragon-checkout-guard' ),
+		);
+
+		return $labels[ $kind ] ?? $kind;
+	}
+
+	/**
 	 * The integrity methods offered on the authorise form.
 	 *
 	 * @return array<string,string> Method => label.
@@ -519,7 +537,7 @@ class Admin {
 	 * The event log is read by an administrator, and at assessment time by
 	 * whoever is looking over their shoulder, so the stored code is not
 	 * what belongs on screen. An unknown code - one an add-on wrote - is
-	 * humanised rather than printed raw. CSV exports keep the codes: they
+	 * shown as the code itself. CSV exports keep the codes: they
 	 * are read by machines.
 	 *
 	 * @param string $code Event type as `Events::record()` stored it.
@@ -546,7 +564,7 @@ class Admin {
 			'observations_clear_failed' => __( 'Browser observations could not be cleared', 'dragon-checkout-guard' ),
 		);
 
-		return $labels[ $code ] ?? ucfirst( str_replace( '_', ' ', $code ) );
+		return $labels[ $code ] ?? $code;
 	}
 
 	/**
@@ -680,14 +698,14 @@ class Admin {
 	 * @return array<string,array{0:string,1:string}>
 	 */
 	private static function notice_messages( int $count, array $fields = array(), int $failed = 0, string $value = '' ): array {
-		$field_list = implode( ', ', $fields );
+		$field_list = implode( wp_get_list_item_separator(), $fields );
 
 		return array(
 			'authorised'             => array(
 				sprintf(
-					/* translators: %d: number of scripts authorised. */
-					_n( '%d script authorised.', '%d scripts authorised.', max( 1, $count ), 'dragon-checkout-guard' ),
-					max( 1, $count )
+					/* translators: %s: number of scripts authorised. */
+					_n( '%s script authorised.', '%s scripts authorised.', max( 1, $count ), 'dragon-checkout-guard' ),
+					number_format_i18n( max( 1, $count ) )
 				),
 				'success',
 			),
@@ -697,13 +715,13 @@ class Admin {
 			// each number carries its own plural rule.
 			'authorised_partial'     => array(
 				sprintf(
-					/* translators: %d: number of scripts authorised. */
-					_n( '%d script authorised.', '%d scripts authorised.', max( 1, $count ), 'dragon-checkout-guard' ),
-					max( 1, $count )
+					/* translators: %s: number of scripts authorised. */
+					_n( '%s script authorised.', '%s scripts authorised.', max( 1, $count ), 'dragon-checkout-guard' ),
+					number_format_i18n( max( 1, $count ) )
 				) . ' ' . sprintf(
-					/* translators: %d: number of scripts whose authorisation could not be saved. */
-					_n( '%d could not be saved and was left unchanged.', '%d could not be saved and were left unchanged.', max( 1, $failed ), 'dragon-checkout-guard' ),
-					max( 1, $failed )
+					/* translators: %s: number of scripts whose authorisation could not be saved. */
+					_n( '%s could not be saved and was left unchanged.', '%s could not be saved and were left unchanged.', max( 1, $failed ), 'dragon-checkout-guard' ),
+					number_format_i18n( max( 1, $failed ) )
 				),
 				'warning',
 			),
@@ -717,9 +735,9 @@ class Admin {
 			'dismissed'              => array( __( 'Observation dismissed.', 'dragon-checkout-guard' ), 'success' ),
 			'dismissed_bulk'         => array(
 				sprintf(
-					/* translators: %d: number of runtime observations dismissed. */
-					_n( '%d runtime observation dismissed.', '%d runtime observations dismissed.', $count, 'dragon-checkout-guard' ),
-					$count
+					/* translators: %s: number of runtime observations dismissed. */
+					_n( '%s runtime observation dismissed.', '%s runtime observations dismissed.', $count, 'dragon-checkout-guard' ),
+					number_format_i18n( $count )
 				),
 				'success',
 			),

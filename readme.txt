@@ -1,10 +1,10 @@
-=== Dragon Checkout Guard - PCI DSS Payment Page Script Monitor ===
+=== Dragon Checkout Guard - PCI DSS Compliance & Card Skimming Detection for WooCommerce ===
 Contributors: dragoncoreltd
 Tags: pci dss, woocommerce, card skimming, checkout security, payment page
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -279,6 +279,11 @@ The WordPress.org listing icon is drawn with glyphs from Lucide (https://lucide.
 
 == Changelog ==
 
+= 1.0.6 =
+* Every screen, email and alert is now translatable, so community translations from translate.wordpress.org cover the whole plugin. Counts use proper plural forms, and numbers and dates follow your site's language.
+* The inventory CSV now uses raw codes in every coded column, so it reads the same in any language; the printable report keeps readable labels.
+* Settings show their units in the field labels.
+
 = 1.0.5 =
 * Added: an occasional, dismissible request for a WordPress.org review once
   a few scans have run, shown only on the plugin's own screen.
@@ -391,6 +396,9 @@ tab first if you want it removed instead.
 For more information, visit [Dragon Core](https://dragoncore.ltd/).
 
 == Upgrade Notice ==
+
+= 1.0.6 =
+Translation-ready throughout.
 
 = 1.0.5 =
 Listing title and tags for WordPress.org, plus an optional review request on the plugin's own screen.

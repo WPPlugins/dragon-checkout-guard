@@ -328,15 +328,15 @@ class Site_Health {
 	/**
 	 * A timestamp as a fixed UTC date and time.
 	 *
-	 * Deliberately `gmdate()` rather than a locale-aware formatter: the
-	 * value is stored in UTC and the string says so, which keeps the
-	 * evaluators pure and the record unambiguous.
+	 * Deliberately UTC rather than the site's timezone: the value is stored
+	 * in UTC and the string says so, which keeps the evaluators pure and the
+	 * record unambiguous. `wp_date()` so the site's locale still applies.
 	 *
 	 * @param int $timestamp Unix timestamp.
 	 * @return string
 	 */
 	private static function format_timestamp( int $timestamp ): string {
-		return gmdate( 'Y-m-d H:i', $timestamp );
+		return wp_date( 'Y-m-d H:i', $timestamp, new \DateTimeZone( 'UTC' ) );
 	}
 
 	/**
