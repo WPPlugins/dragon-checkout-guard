@@ -341,7 +341,7 @@ $dragoncheckoutguard_stamp = static function ( string $value ): string {
 	<?php
 	printf(
 		/* translators: %s: number of days the check record covers. */
-		esc_html( _n( 'Every completed check of the payment pages in the last %s day, and what each one found.', 'Every completed check of the payment pages in the last %s days, and what each one found.', (int) $dragoncheckoutguard_report['days'], 'dragon-checkout-guard' ) ),
+		esc_html( _n( 'Every check of the payment pages in the last %s day, what each one found, and any page it could not read. A check that read no page is marked incomplete, never "No change".', 'Every check of the payment pages in the last %s days, what each one found, and any page it could not read. A check that read no page is marked incomplete, never "No change".', (int) $dragoncheckoutguard_report['days'], 'dragon-checkout-guard' ) ),
 		esc_html( number_format_i18n( (int) $dragoncheckoutguard_report['days'] ) )
 	);
 	?>
@@ -381,6 +381,8 @@ $dragoncheckoutguard_stamp = static function ( string $value ): string {
 							$dragoncheckoutguard_cell = Export::trigger_label( $dragoncheckoutguard_cell );
 						} elseif ( 'outcome' === $dragoncheckoutguard_column ) {
 							$dragoncheckoutguard_cell = Export::outcome_label( $dragoncheckoutguard_cell );
+						} elseif ( 'pages_not_read' === $dragoncheckoutguard_column ) {
+							$dragoncheckoutguard_cell = Export::pages_not_read_label( $dragoncheckoutguard_cell, Scope::page_keys() );
 						} elseif ( 'checked_at' !== $dragoncheckoutguard_column && is_numeric( $dragoncheckoutguard_cell ) ) {
 							$dragoncheckoutguard_cell = number_format_i18n( (int) $dragoncheckoutguard_cell );
 						}

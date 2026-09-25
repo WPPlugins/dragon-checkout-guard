@@ -39,6 +39,12 @@ class Scanner {
 	const LOCK_OPTION = 'dragoncheckoutguard_scan_lock';
 
 	/**
+	 * Result `code` for a page that answered the logged-out scan with the
+	 * login form.
+	 */
+	const NEEDS_LOGIN_CODE = 'dragoncheckoutguard_needs_login';
+
+	/**
 	 * How long a held lock stays believable. Past this it is assumed to
 	 * belong to a run that died without releasing it (a fatal, a killed
 	 * worker) and is taken over.
@@ -243,7 +249,21 @@ class Scanner {
 		}
 
 		$summary['fingerprint_changed_total'] = $fingerprint_changed_total;
-		$summary['integrity']                 = array(
+
+		/*
+		 * Monitored headers THIS run found added, removed or changed
+		 * against their baseline. Distinct from `Headers::changed_count()`,
+		 * the backlog of headers still flagged.
+		 */
+		$headers_changed_total = 0;
+
+		foreach ( $summary['keys'] as $result ) {
+			$headers_changed_total += (int) ( $result['headers_changed'] ?? 0 );
+		}
+
+		$summary['headers_changed_total'] = $headers_changed_total;
+
+		$summary['integrity'] = array(
 			'checked'     => (int) ( $integrity['checked'] ?? 0 ),
 			'changed'     => (int) ( $integrity['changed'] ?? 0 ),
 			'skipped'     => (int) ( $integrity['skipped'] ?? 0 ),
@@ -300,54 +320,16 @@ class Scanner {
 	 *
 	 * A scan that found nothing is exactly as evidential as one that found
 	 * something, so this is written after every completed run, not only
-	 * after a run with findings.
+	 * after a run with findings. A run that could not read a page is
+	 * written too, marked `incomplete`: a missing line would hide that the
+	 * check was attempted, and a "no change" line would claim a check that
+	 * did not happen.
 	 *
 	 * @param string              $trigger What started the scan (`cron`, `cli`, `admin`).
 	 * @param array<string,mixed> $summary This run's own summary.
 	 */
 	private static function record_evidence( string $trigger, array $summary ): void {
-		$scripts = 0;
-		$new     = 0;
-
-		foreach ( (array) ( $summary['keys'] ?? array() ) as $result ) {
-			if ( ! is_array( $result ) ) {
-				continue;
-			}
-
-			$scripts += (int) ( $result['scripts'] ?? 0 );
-			$new     += (int) ( $result['new'] ?? 0 );
-		}
-
-		/*
-		 * Two different numbers, and a reader of the record has to be able
-		 * to tell them apart:
-		 *
-		 * `changed_detected` is what THIS check found - content hashes that
-		 * moved during the integrity pass, plus inline blocks whose content
-		 * changed during this run's captures.
-		 *
-		 * `outstanding_changes` and `headers_outstanding` are backlog: rows
-		 * still flagged as changed and waiting for somebody to review them,
-		 * however long ago the change was first seen. They are taken whole,
-		 * never summed from the per-key numbers, which count one script
-		 * once per page it appears on.
-		 */
-		$changed_detected = (int) ( $summary['integrity']['changed'] ?? 0 )
-			+ (int) ( $summary['fingerprint_changed_total'] ?? 0 );
-
-		$recorded = Events::record(
-			'evidence',
-			null,
-			array(
-				'trigger'             => $trigger,
-				'pages'               => array_keys( (array) ( $summary['keys'] ?? array() ) ),
-				'scripts'             => $scripts,
-				'new'                 => $new,
-				'changed_detected'    => $changed_detected,
-				'outstanding_changes' => (int) ( $summary['changed_total'] ?? 0 ),
-				'headers_outstanding' => Headers::changed_count(),
-			)
-		);
+		$recorded = Events::record( 'evidence', null, self::evidence_payload( $trigger, $summary, Headers::changed_count() ) );
 
 		if ( $recorded ) {
 			return;
@@ -368,6 +350,130 @@ class Scanner {
 		 * The page key is empty here: the record covers the whole run.
 		 */
 		do_action( 'dragoncheckoutguard_scan_failed', '', $message );
+	}
+
+	/**
+	 * The `evidence` event's payload for one run. Pure.
+	 *
+	 * Two different numbers, and a reader of the record has to be able to
+	 * tell them apart:
+	 *
+	 * `changed_detected` is what THIS check found - content hashes that
+	 * moved during the integrity pass, plus inline blocks whose content
+	 * changed during this run's captures. `headers_detected` is the same
+	 * for monitored response headers: the ones this run found added,
+	 * removed or changed against their baseline.
+	 *
+	 * `outstanding_changes` and `headers_outstanding` are backlog: rows
+	 * still flagged as changed and waiting for somebody to review them,
+	 * however long ago the change was first seen. They are taken whole,
+	 * never summed from the per-key numbers, which count one script once
+	 * per page it appears on.
+	 *
+	 * The record also says what the run actually read: `page_status` (see
+	 * `page_record_status()`) for every page in the run, `pages_read`, and
+	 * `hashes_checked`, the script hashes the integrity pass verified. A
+	 * run that read no page is not a check of the pages, and `outcome`
+	 * says so (`incomplete`) rather than reporting "no change" for pages
+	 * nobody looked at. Records written before these keys existed have
+	 * none of them, and every reader treats their absence as the old
+	 * meaning.
+	 *
+	 * @param string              $trigger             What started the scan.
+	 * @param array<string,mixed> $summary             This run's own summary.
+	 * @param int                 $headers_outstanding Headers still flagged as changed.
+	 * @return array<string,mixed>
+	 */
+	public static function evidence_payload( string $trigger, array $summary, int $headers_outstanding ): array {
+		$scripts     = 0;
+		$new         = 0;
+		$page_status = array();
+
+		foreach ( (array) ( $summary['keys'] ?? array() ) as $key => $result ) {
+			if ( ! is_array( $result ) ) {
+				continue;
+			}
+
+			$scripts += (int) ( $result['scripts'] ?? 0 );
+			$new     += (int) ( $result['new'] ?? 0 );
+
+			$page_status[ (string) $key ] = self::page_record_status( $result );
+		}
+
+		$changed_detected = (int) ( $summary['integrity']['changed'] ?? 0 )
+			+ (int) ( $summary['fingerprint_changed_total'] ?? 0 );
+		$headers_detected = (int) ( $summary['headers_changed_total'] ?? 0 );
+
+		$pages_read = count(
+			array_filter(
+				$page_status,
+				static fn( $status ) => in_array( $status, Export::READ_PAGE_STATUSES, true )
+			)
+		);
+
+		return array(
+			'trigger'             => $trigger,
+			'pages'               => array_keys( (array) ( $summary['keys'] ?? array() ) ),
+			'scripts'             => $scripts,
+			'new'                 => $new,
+			'changed_detected'    => $changed_detected,
+			'outstanding_changes' => (int) ( $summary['changed_total'] ?? 0 ),
+			'headers_outstanding' => $headers_outstanding,
+			'page_status'         => $page_status,
+			'pages_read'          => $pages_read,
+			'hashes_checked'      => (int) ( $summary['integrity']['checked'] ?? 0 ),
+			'headers_detected'    => $headers_detected,
+			'outcome'             => Export::check_outcome( $new, $changed_detected, $page_status, $headers_detected ),
+		);
+	}
+
+	/**
+	 * What the check record says about one page of a run. Pure.
+	 *
+	 * - `read`: the page came back and everything on it was recorded.
+	 * - `read_incomplete`: the page came back, but some of what it carried
+	 *   (its headers, or some of its scripts) could not be recorded.
+	 * - `skipped`: the run does not request this page (Order Pay needs a
+	 *   real order). Not a failure.
+	 * - `needs_login`: the page answered a logged-out request with the
+	 *   login form (Add Payment Method always does). The page was not read,
+	 *   and like `skipped` it is not a failure of the scan.
+	 * - `redirected_to_cart`: the page sent the scan to the cart, which is
+	 *   what WooCommerce does with an empty-cart checkout. The page itself
+	 *   was not read.
+	 * - `redirected`: the page redirected somewhere else and was not read.
+	 * - `not_read`: the request failed or the page could not be used.
+	 *
+	 * A result without `read` (a summary built before the field existed)
+	 * is read when it was captured or parsed.
+	 *
+	 * @param array<string,mixed> $result One key's scan result.
+	 * @return string One of the codes above.
+	 */
+	public static function page_record_status( array $result ): string {
+		$status = (string) ( $result['status'] ?? '' );
+
+		if ( self::NEEDS_LOGIN_CODE === (string) ( $result['code'] ?? '' ) ) {
+			return 'needs_login';
+		}
+
+		if ( 'skipped' === $status ) {
+			return 'skipped';
+		}
+
+		$read = array_key_exists( 'read', $result )
+			? (bool) $result['read']
+			: in_array( $status, array( 'captured', 'parsed' ), true );
+
+		if ( $read ) {
+			return 'error' === $status ? 'read_incomplete' : 'read';
+		}
+
+		if ( 'dragoncheckoutguard_redirected' === (string) ( $result['code'] ?? '' ) ) {
+			return 'cart' === (string) ( $result['redirect'] ?? '' ) ? 'redirected_to_cart' : 'redirected';
+		}
+
+		return 'not_read';
 	}
 
 	/**
@@ -436,6 +542,14 @@ class Scanner {
 
 		if ( is_wp_error( $response ) ) {
 			$message = $response->get_error_message();
+			$data    = $response->get_error_data();
+			$failed  = self::result( 'error', 0, 0, $message );
+
+			$failed['code'] = (string) $response->get_error_code();
+
+			if ( 'dragoncheckoutguard_redirected' === $failed['code'] && is_array( $data ) ) {
+				$failed['redirect'] = self::redirect_target( (string) ( $data['location'] ?? '' ), Scope::url_for( 'cart' ) );
+			}
 
 			Events::record(
 				'scan_failed',
@@ -449,9 +563,105 @@ class Scanner {
 			/** This action is documented in includes/class-server-capture.php */
 			do_action( 'dragoncheckoutguard_scan_failed', $key, $message );
 
-			return self::result( 'error', 0, 0, $message );
+			return $failed;
 		}
 
+		return self::scan_response( $key, $response );
+	}
+
+	/**
+	 * Record a page whose loopback came back, unless what came back is the
+	 * login form in place of the page.
+	 *
+	 * @param string              $key      Page key.
+	 * @param array<string,mixed> $response `Loopback::fetch()` result.
+	 * @return array<string,mixed> See `result()`.
+	 */
+	private static function scan_response( string $key, array $response ): array {
+		// A logged-out request for a page that needs a signed-in customer
+		// comes back as the login form. That is not the payment page, so it
+		// is not recorded as read and its body is not inventoried.
+		if ( self::answered_with_login( $key, (string) ( $response['body'] ?? '' ) ) ) {
+			$result         = self::result( 'skipped', 0, 0, 'needs_login' );
+			$result['code'] = self::NEEDS_LOGIN_CODE;
+
+			return $result;
+		}
+
+		// From here on the page itself came back and its body is recorded,
+		// whatever else about the key goes wrong.
+		return self::mark_read( self::scan_body( $key, $response ) );
+	}
+
+	/**
+	 * Whether a loopback response for a WooCommerce payment page is the
+	 * login form WooCommerce shows a logged-out visitor instead of the page.
+	 *
+	 * True only when the response carries WooCommerce's login form (its
+	 * `woocommerce-form-login` class or its `woocommerce-login-nonce`
+	 * field) and none of the page's own form markers. Add Payment Method
+	 * always needs a signed-in customer; Checkout does when the store
+	 * requires an account to buy. Other pages have no known form to look
+	 * for and are never flagged. Pure.
+	 *
+	 * @param string $key  Page key.
+	 * @param string $body Response body.
+	 * @return bool
+	 */
+	public static function answered_with_login( string $key, string $body ): bool {
+		$page_markers = array(
+			'add_payment_method' => array(
+				'/<(?i:form)\b[^>]*(?<=[\s"\'])(?i:id)\s*=\s*["\']?add_payment_method(?=["\'\s>\/])/',
+				'/(?<=[\s"\'])(?i:name)\s*=\s*["\']?woocommerce-add-payment-method-nonce(?=["\'\s>\/])/',
+			),
+			'checkout'           => array(
+				'/<(?i:form)\b[^>]*(?<=[\s"\'])(?i:name)\s*=\s*["\']?checkout(?=["\'\s>\/])/',
+				'/<(?i:form)\b[^>]*(?<=[\s"\'])(?i:class)\s*=\s*["\'][^"\']*(?<=[\s"\'])woocommerce-checkout(?=[\s"\'])/',
+				'/(?<=[\s"\'])wp-block-woocommerce-checkout(?=[\s"\'])/',
+				'/(?<=[\s"\'])(?i:name)\s*=\s*["\']?woocommerce-process-checkout-nonce(?=["\'\s>\/])/',
+			),
+		);
+
+		if ( ! isset( $page_markers[ $key ] ) || '' === $body ) {
+			return false;
+		}
+
+		$login_markers = array(
+			'/<(?i:form)\b[^>]*(?<=[\s"\'])(?i:class)\s*=\s*["\'][^"\']*(?<=[\s"\'])woocommerce-form-login(?=[\s"\'])/',
+			'/(?<=[\s"\'])(?i:name)\s*=\s*["\']?woocommerce-login-nonce(?=["\'\s>\/])/',
+		);
+
+		$has_login = false;
+
+		foreach ( $login_markers as $pattern ) {
+			if ( 1 === preg_match( $pattern, $body ) ) {
+				$has_login = true;
+				break;
+			}
+		}
+
+		if ( ! $has_login ) {
+			return false;
+		}
+
+		foreach ( $page_markers[ $key ] as $pattern ) {
+			// A pattern that errors is not evidence the form is missing.
+			if ( 0 !== preg_match( $pattern, $body ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Record a page whose loopback came back with a body.
+	 *
+	 * @param string              $key      Page key.
+	 * @param array<string,mixed> $response `Loopback::fetch()` result.
+	 * @return array<string,mixed> See `result()`.
+	 */
+	private static function scan_body( string $key, array $response ): array {
 		$body = (string) $response['body'];
 
 		if ( Loopback::captured( $response ) ) {
@@ -493,7 +703,10 @@ class Scanner {
 			// what the web server or a CDN added. The page's headers are
 			// therefore read from a second, untouched request - the response
 			// a shopper's browser gets.
-			$header_error = self::observe_probe_headers( $key, Loopback::fetch( $key, false ) );
+			$headers_detected = 0;
+			$header_error     = self::observe_probe_headers( $key, Loopback::fetch( $key, false ), $headers_detected );
+
+			$result['headers_changed'] = $headers_detected;
 
 			if ( null === $header_error || 'error' === $result['status'] ) {
 				return $result;
@@ -525,11 +738,17 @@ class Scanner {
 		// cached site any header baseline at all.
 		$counts = Server_Capture::ingest_html( $key, $body, Scope::url_for( $key ) );
 
-		// The two headers full mode writes for itself are adoptable here:
-		// a page whose baseline came only from scans has no row for them,
-		// and this untouched response is their first sighting rather than a
-		// header that appeared out of nowhere.
-		$headers_written = Headers::observe( $key, Headers::extract( (array) $response['headers'] ), Server_Capture::MUTATED_HEADERS );
+		// The two headers full mode writes for itself are adoptable here
+		// on a page whose baseline predates untouched responses (see
+		// `Headers::adoptable_for()`): it has no row for them, and this is
+		// their first sighting rather than a header that appeared out of
+		// nowhere.
+		$headers_detected = 0;
+		$headers_written  = Headers::observe( $key, Headers::extract( (array) $response['headers'] ), Headers::adoptable_for( $key ), null, $headers_detected );
+
+		if ( $headers_written ) {
+			Headers::settle_legacy( $key );
+		}
 
 		// The scripts are recorded either way, but this page's header
 		// evidence for this scan was lost, and the only place an operator
@@ -554,7 +773,10 @@ class Scanner {
 			return self::result( 'error', $counts['scripts'], $counts['new'], $message, $counts['fingerprint_changed'] );
 		}
 
-		return self::ingest_result( $key, $counts );
+		$result                    = self::ingest_result( $key, $counts );
+		$result['headers_changed'] = $headers_detected;
+
+		return $result;
 	}
 
 	/**
@@ -565,16 +787,21 @@ class Scanner {
 	 * The HTTP response is the only view that includes what the web server,
 	 * a proxy or a CDN adds, so it is the one source of a scanned page's
 	 * header evidence: a header missing from it is a header the browser did
-	 * not get. The two headers full mode writes for itself are adoptable,
-	 * since a page first baselined while those were held out has no row for
-	 * them yet.
+	 * not get. The two headers full mode writes for itself are adoptable
+	 * only on a page first baselined while those were held out (see
+	 * `Headers::adoptable_for()`); anywhere else one of them appearing is
+	 * flagged as added.
 	 *
-	 * @param string                    $key   Page key.
-	 * @param array<string,mixed>|mixed $probe `Loopback::fetch( $key, false )` result, or a `WP_Error`.
+	 * @param string                    $key      Page key.
+	 * @param array<string,mixed>|mixed $probe    `Loopback::fetch( $key, false )` result, or a `WP_Error`.
+	 * @param int|null                  $detected Set to how many headers this observation
+	 *                                            found added, removed or changed.
 	 * @return string|null Null once the headers are recorded; otherwise why
 	 *                     this scan has no header evidence for the page.
 	 */
-	public static function observe_probe_headers( string $key, $probe ): ?string {
+	public static function observe_probe_headers( string $key, $probe, ?int &$detected = null ): ?string {
+		$detected = 0;
+
 		if ( is_wp_error( $probe ) ) {
 			return sprintf(
 				/* translators: %s: why the request failed. */
@@ -585,9 +812,11 @@ class Scanner {
 
 		$headers = is_array( $probe ) && isset( $probe['headers'] ) && is_array( $probe['headers'] ) ? $probe['headers'] : array();
 
-		if ( ! Headers::observe( $key, Headers::extract( $headers ), Server_Capture::MUTATED_HEADERS ) ) {
+		if ( ! Headers::observe( $key, Headers::extract( $headers ), Headers::adoptable_for( $key ), null, $detected ) ) {
 			return __( 'Response headers could not be recorded.', 'dragon-checkout-guard' );
 		}
+
+		Headers::settle_legacy( $key );
 
 		return null;
 	}
@@ -782,12 +1011,19 @@ class Scanner {
 	/**
 	 * Build a per-key result row.
 	 *
+	 * `read` says whether the page's own response came back and was
+	 * recorded. It is separate from `status`: an `error` key can still have
+	 * been read (its headers or some of its scripts could not be stored),
+	 * and a `skipped` key was never requested. `code` carries the loopback's
+	 * error code when the page did not come back, and `redirect` is `cart`
+	 * when that was a redirect to the cart page.
+	 *
 	 * @param string      $status              `captured`|`parsed`|`skipped`|`error`.
 	 * @param int         $scripts             Scripts recorded for this page.
 	 * @param int         $new_count           Previously unseen scripts.
 	 * @param string|null $error               Error/skip reason.
 	 * @param int         $fingerprint_changed Inline blocks whose content changed on this run.
-	 * @return array{status:string,scripts:int,new:int,changed:int,fingerprint_changed:int,error:?string}
+	 * @return array{status:string,scripts:int,new:int,changed:int,fingerprint_changed:int,error:?string,read:bool,code:string}
 	 */
 	private static function result( string $status, int $scripts, int $new_count, ?string $error, int $fingerprint_changed = 0 ): array {
 		return array(
@@ -797,7 +1033,61 @@ class Scanner {
 			'changed'             => 0,
 			'fingerprint_changed' => $fingerprint_changed,
 			'error'               => $error,
+			'read'                => false,
+			'code'                => '',
 		);
+	}
+
+	/**
+	 * Flag a per-key result as coming from a page that was read.
+	 *
+	 * @param array<string,mixed> $result See `result()`.
+	 * @return array<string,mixed>
+	 */
+	private static function mark_read( array $result ): array {
+		$result['read'] = true;
+
+		return $result;
+	}
+
+	/**
+	 * Where a redirected loopback was sent, as far as the check record
+	 * cares: `cart` when it is the cart page (WooCommerce sends an
+	 * empty-cart checkout there), otherwise ''.
+	 *
+	 * Pure. A relative `Location` is compared on its path alone; an
+	 * absolute one on host and path. Hosts compare case-insensitively,
+	 * paths case-sensitively, and a trailing slash is not a difference.
+	 *
+	 * @param string      $location The redirect's `Location` header.
+	 * @param string|null $cart_url The cart page URL, or null without one.
+	 * @return string `cart` or ''.
+	 */
+	public static function redirect_target( string $location, ?string $cart_url ): string {
+		$location = trim( $location );
+
+		if ( '' === $location || null === $cart_url || '' === $cart_url ) {
+			return '';
+		}
+
+		$to   = wp_parse_url( $location );
+		$cart = wp_parse_url( $cart_url );
+
+		if ( ! is_array( $to ) || ! is_array( $cart ) ) {
+			return '';
+		}
+
+		$to_host   = strtolower( (string) ( $to['host'] ?? '' ) );
+		$cart_host = strtolower( (string) ( $cart['host'] ?? '' ) );
+
+		if ( '' !== $to_host && $to_host !== $cart_host ) {
+			return '';
+		}
+
+		$to_path   = rtrim( (string) ( $to['path'] ?? '' ), '/' );
+		$cart_path = rtrim( (string) ( $cart['path'] ?? '' ), '/' );
+
+		return $to_path === $cart_path ? 'cart' : '';
 	}
 
 	/**

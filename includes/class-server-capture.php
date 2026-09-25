@@ -171,6 +171,15 @@ class Server_Capture {
 	private $header_source = null;
 
 	/**
+	 * Whether the store requires an account to check out: WooCommerce's
+	 * own answer (`checkout_requires_account()`) unless a test supplies a
+	 * stand-in.
+	 *
+	 * @var callable|null
+	 */
+	private $account_source = null;
+
+	/**
 	 * sha256 of the capture token this request consumed (full mode only),
 	 * written into the last-capture option so a scan can prove the counts
 	 * it reads back are its own.
@@ -1080,6 +1089,18 @@ class Server_Capture {
 				return;
 			}
 
+			// The login form WooCommerce shows in place of a page that needs
+			// a signed-in customer is not that page. Nothing from it - its
+			// scripts, inline blocks or headers - belongs to this page key,
+			// and a scan reports the page as needing a login, not read.
+			if ( $this->answered_with_login( $key ) ) {
+				if ( 'passive' === $this->mode ) {
+					delete_transient( self::PASSIVE_TRANSIENT_PREFIX . $key );
+				}
+
+				return;
+			}
+
 			foreach ( $this->pending as $sighting ) {
 				$result = Script_Store::upsert_sighting( $sighting, $key, 'registry' );
 
@@ -1656,8 +1677,8 @@ class Server_Capture {
 	 * every scan and every pageview.
 	 *
 	 * A page the last scan could not reach is the exception: the order-pay
-	 * page (it needs an order), or a checkout WooCommerce redirects away
-	 * from an anonymous, empty-cart request. There a shopper's pageview is
+	 * page (it needs an order), or a checkout WooCommerce redirected away
+	 * because the scan had no product for its in-memory cart. There a shopper's pageview is
 	 * the only view available, so it is used - but a header missing from
 	 * `headers_list()` is carried forward at its stored value rather than
 	 * read as removed, since its absence proves nothing. Only a logged-out
@@ -1758,6 +1779,68 @@ class Server_Capture {
 		if ( ! $written ) {
 			$this->error = $this->error ?? __( 'Response headers could not be recorded.', 'dragon-checkout-guard' );
 		}
+	}
+
+	/**
+	 * Whether this response is the login form in place of the page.
+	 *
+	 * Full mode holds a copy of the body and asks the scanner's own test of
+	 * it, so the capture and the scan agree. Without a copy (passive mode,
+	 * or a copy that could not be kept) the answer comes from the request:
+	 * WooCommerce answers Add Payment Method with the login form for every
+	 * logged-out visitor, and Checkout too when the store requires an
+	 * account to buy.
+	 *
+	 * @param string $key Page key.
+	 * @return bool
+	 */
+	private function answered_with_login( string $key ): bool {
+		if ( 'full' === $this->mode && ! $this->too_large && '' !== $this->copy ) {
+			return Scanner::answered_with_login( $key, $this->copy );
+		}
+
+		$requires_account = 'checkout' === $key && (bool) call_user_func( $this->account_source ?? array( self::class, 'checkout_requires_account' ) );
+
+		return self::needs_login( $key, is_user_logged_in(), $requires_account );
+	}
+
+	/**
+	 * Whether a page is always answered with the login form for a visitor
+	 * in this state, so a response to them is never the page. Pure.
+	 *
+	 * @param string $key                       Page key.
+	 * @param bool   $logged_in                 Whether the visitor is signed in.
+	 * @param bool   $checkout_requires_account Whether the store requires an account to check out.
+	 * @return bool
+	 */
+	public static function needs_login( string $key, bool $logged_in, bool $checkout_requires_account = false ): bool {
+		if ( $logged_in ) {
+			return false;
+		}
+
+		return 'add_payment_method' === $key || ( 'checkout' === $key && $checkout_requires_account );
+	}
+
+	/**
+	 * Whether WooCommerce shows a logged-out visitor a login prompt instead
+	 * of Checkout: an account is required and cannot be created on the
+	 * checkout page itself (WooCommerce's own test in its checkout
+	 * shortcode). False without WooCommerce.
+	 *
+	 * @return bool
+	 */
+	public static function checkout_requires_account(): bool {
+		if ( ! function_exists( 'WC' ) ) {
+			return false;
+		}
+
+		$checkout = WC()->checkout();
+
+		if ( ! is_object( $checkout ) || ! method_exists( $checkout, 'is_registration_required' ) || ! method_exists( $checkout, 'is_registration_enabled' ) ) {
+			return false;
+		}
+
+		return (bool) $checkout->is_registration_required() && ! $checkout->is_registration_enabled();
 	}
 
 	/**

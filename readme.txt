@@ -4,7 +4,7 @@ Tags: pci dss, woocommerce, card skimming, checkout security, payment page
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,7 +50,7 @@ and no pageview cap.
 * **Script inventory** - Every `<script>` src and inline block seen on your payment pages, discovered from the rendered HTML (read with PHP's HTML5 parser on PHP 8.4+, the way a browser reads it) and, optionally, from a real shopper's browser. Inline blocks printed by WordPress are identified by handle and position, so a change to one is recorded as drift on the same row rather than appearing as a new script every time. A change counts when it alters the block's code, the host of a URL it names, the rest of that URL, a relative `.js`/`.mjs` path, a string containing HTML markup or `//`, or a template literal; numbers, long token-like values (nonces, order keys, hashes) and other string values such as tracking ids and labels are ignored, so a rotating nonce never registers as drift.
 * **Authorisation workflow** - Record a justification, owner, business purpose, provider and integrity method (Subresource Integrity, hash monitored by this plugin, vendor-managed, or not feasible with a justification) for every script that belongs on your payment pages.
 * **Weekly tamper check** - A weekly WP-Cron scan, plus Scan now and WP-CLI. Every pending script is rehashed on each run, and a change that could not be written is reported as a failed scan rather than a clean one.
-* **Response-header baseline** - Captures the security-relevant response headers (Content-Security-Policy, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-Policy, the Cross-Origin trio, X-Content-Type-Options, Cache-Control and the CSP reporting headers) exactly as a shopper's browser receives them - read from each scan's own ordinary request, so headers your web server or CDN adds are included - and flags drift from the accepted baseline, including a header that stops being sent. A page a scan cannot reach (Order Pay, or a checkout that redirects an empty cart) is baselined from shoppers' own pageviews, which see only the headers WordPress itself sets.
+* **Response-header baseline** - Captures the security-relevant response headers (Content-Security-Policy, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-Policy, the Cross-Origin trio, X-Content-Type-Options, Cache-Control and the CSP reporting headers) exactly as a shopper's browser receives them - read from each scan's own ordinary request, so headers your web server or CDN adds are included - and flags drift from the accepted baseline, including a header that stops being sent. A page a scan cannot reach (Order Pay, or a checkout the scan could not put a product in the cart for) is baselined from shoppers' own pageviews, which see only the headers WordPress itself sets. A header that appears after the baseline is flagged as added.
 * **Recognised payment providers** - A known-provider list fills in the provider, purpose and a suggested justification for the common gateways, and flags tag managers, analytics and chat widgets with a reviewer note. A script is recognised by where it is served from, or by the handle WordPress registered it under; an element id or name that only appears in the page itself is never trusted to name a provider.
 * **Assessment guide** - A three-question self-check that maps how your site takes payment to the FAQ 1588 route your answers point at, and to the records that route asks for. Your answers appear in the printable report as "Assessment context".
 * **Exports for an assessor** - Inventory CSV, 11.6.1 check-record CSV and a printable "Payment page script integrity record", plus the same data from WP-CLI.
@@ -140,8 +140,12 @@ justification, status, changed since authorised, authorised by, authorised at,
 integrity method, current hash, last checked, review due, first seen, last seen
 and, where a hash could not be taken, why not. The 11.6.1 check record CSV has
 one row per check that ran: checked at, trigger, pages checked, scripts checked,
-new scripts, changes detected, outstanding changes, headers outstanding and the
-outcome. "Print evidence report" renders both, with your assessment guide
+new scripts, changes detected, outstanding changes, headers outstanding, the
+outcome (no change; changes recorded for scripts, for security headers, or for
+both; or incomplete when a page could not be read), pages read, the pages not
+read and why, and script hashes verified. A response header this check found
+added, removed or changed makes the outcome a change, not "no change".
+"Print evidence report" renders both, with your assessment guide
 answers and the header baselines, as a printable "Payment page script integrity
 record". The same data is available from WP-CLI:
 `wp dragon-checkout-guard export --type=inventory|evidence --format=csv|json`.
@@ -228,6 +232,48 @@ page's markup (an element id such as `stripe-js-extra`, or an importmap name)
 or in a shopper's browser is never used, since anything injected into the page
 could claim one.
 
+= How does a scan read Checkout when WooCommerce redirects an empty cart? =
+
+A scan's request is logged out and has no cart, and WooCommerce sends an
+empty-cart checkout to the cart. So the scan's own request, and only that
+request, gets a cart holding one product: the lowest-id published, purchasable,
+in-stock simple product priced above zero among the first 100 simple products,
+or the one you pick with the `dragoncheckoutguard_scan_cart_product` filter
+(return 0 to turn this off). The cart exists only in that request's memory. No
+WooCommerce session row, cookie, persistent cart, order or stock reservation is
+created, and no add-to-cart event fires; cart-total and checkout-page hooks
+still run, so a tool that records checkout views on the server may count one
+weekly scan visit. It is armed only by the scan's own single-use token (random,
+bound to the Checkout page, valid for 60 seconds and spent on first use), so an
+ordinary visitor can never trigger it. Checkout then renders, with its payment
+gateway scripts, the way it does for a shopper with an item in the cart, and
+the scan records it as read. Without a suitable product the scan is redirected
+as before, and the Pages tab says why.
+
+Once a scan reads Checkout, its response headers come from the scan's own
+request, which includes headers your web server or CDN adds. If Checkout's
+header baseline so far came only from shoppers' pageviews, the first such scan
+can flag those headers as changed: review them on the Headers tab and accept
+the baseline.
+
+Add Payment Method still needs a signed-in customer, so a scan records it as
+not read (it needs a signed-in customer). That is not an error; use Open &
+capture while logged in to record its scripts. Order Pay needs a real order and
+is skipped.
+
+= Will a scan show up in my analytics or abandoned-cart tool? =
+
+It can. To read Checkout, the weekly scan renders it with one product in a cart
+that exists only in that request's memory. No session, cookie, persistent cart
+or order is created and no add-to-cart event fires, but WooCommerce's cart-total
+and checkout-page hooks still run. A server-side analytics, conversion or
+abandoned-cart tool that records checkout views from those hooks may therefore
+count one visit per scan, with the `DragonCheckoutGuard/` user agent. Browser
+analytics do not see it, since the scan runs no JavaScript. Filter that user
+agent out in the tool, or return 0 from the
+`dragoncheckoutguard_scan_cart_product` filter to scan Checkout without a cart
+(it is then recorded as redirected to the cart, not read).
+
 = Does a page cache affect this? =
 
 Two ways. First, the collector token embedded in the page: rotating it
@@ -292,6 +338,15 @@ you want everything removed instead.
 The WordPress.org listing icon is drawn with glyphs from Lucide (https://lucide.dev), ISC License. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (https://feathericons.com, MIT License). All other copyright (c) for Lucide are held by Lucide Contributors 2022. The plugin itself does not include these icons.
 
 == Changelog ==
+
+= 1.0.8 =
+* Scans read the Checkout page with a one-item cart held in memory for that scan only. Nothing is saved: no session, cookie, order or stock reservation. Choose the product with the dragoncheckoutguard_scan_cart_product filter.
+* The 11.6.1 check record lists each page as read, skipped, needing a signed-in customer, redirected or not read, with the number of script hashes verified. A run that could not read every page is marked Incomplete, never No change.
+* Header changes count in the check outcome, and a security header that appears after the baseline is flagged as added.
+* A page answered with the login form (Add Payment Method, or Checkout on an account-only store) is recorded as needing a signed-in customer, and nothing from the login page is inventoried.
+* Approving a script approves the content you were shown; if it changed since the page loaded, you are asked to look again.
+* Tamper reasons explain in plain language that the contents differ from the version you authorised.
+* After updating: stock stores see Checkout read for the first time, so expect new scripts and header rows to review once. Header rows the login form produced on Add Payment Method are removed.
 
 = 1.0.7 =
 * Security: script addresses are read the way browsers read them, so a disguised address can no longer be filed under an approved script.
@@ -419,6 +474,9 @@ tab first if you want it removed instead.
 For more information, visit [Dragon Core](https://dragoncore.ltd/).
 
 == Upgrade Notice ==
+
+= 1.0.8 =
+Scans now read Checkout on a stock WooCommerce store using a one-product cart held in memory only. The first such scan may flag server-added headers: review and accept them. Add Payment Method still needs a signed-in customer, which is not an error.
 
 = 1.0.7 =
 Security hardening: the script inventory now matches what browsers actually load.

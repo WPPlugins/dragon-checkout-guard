@@ -720,14 +720,26 @@ class Script_Store {
 	 * authorised script with no authorisation on the record is the one thing
 	 * an assessor cannot be handed. The hook fires only after the commit.
 	 *
+	 * `$expected` binds the authorisation to the content the reviewer was
+	 * shown: `shown_value()` of the row as it was drawn. When it is given and
+	 * the row no longer carries that value (the script changed between the
+	 * page being drawn and the click), nothing is written and false comes
+	 * back; `is_stale()` tells that apart from a refused write. It is a
+	 * separate argument rather than a field because `$fields` is recorded in
+	 * the audit line and handed to the frozen hook as posted.
+	 *
+	 * @param int                 $id       Script id.
+	 * @param int                 $user_id  Acting user id.
+	 * @param array<string,mixed> $fields   See above.
+	 * @param string|null         $expected The `shown_value()` the reviewer saw, or null to skip the check.
 	 * @return bool|null True when both landed; null when there is no such script;
-	 *                   false when `justification`/`integrity_method` fail validation
-	 *                   or the row or its audit line could not be written. A caller
-	 *                   showing a message needs the last two apart: one is a record
-	 *                   that has gone, the other a record that is still there,
-	 *                   unchanged.
+	 *                   false when `justification`/`integrity_method` fail validation,
+	 *                   the content no longer matches `$expected`, or the row or its
+	 *                   audit line could not be written. A caller showing a message
+	 *                   needs those apart: one is a record that has gone, the others
+	 *                   a record that is still there, unchanged.
 	 */
-	public static function authorise( int $id, int $user_id, array $fields ): ?bool {
+	public static function authorise( int $id, int $user_id, array $fields, ?string $expected = null ): ?bool {
 		global $wpdb;
 
 		$justification = isset( $fields['justification'] ) ? trim( (string) $fields['justification'] ) : '';
@@ -773,7 +785,7 @@ class Script_Store {
 		$found = true;
 
 		$ok = Events::atomic(
-			static function () use ( $wpdb, $id, $data, $recorded, $user_id, &$row, &$found ): bool {
+			static function () use ( $wpdb, $id, $data, $recorded, $user_id, $expected, &$row, &$found ): bool {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table update.
 				$updated = $wpdb->update(
 					self::table(),
@@ -798,6 +810,12 @@ class Script_Store {
 					return false;
 				}
 
+				// Read back after the write, inside the transaction, so a
+				// change that landed at any point before it rolls this back.
+				if ( null !== $expected && ! self::is_current( $row, $expected ) ) {
+					return false;
+				}
+
 				return Events::record( 'authorised', $id, $recorded, $user_id );
 			}
 		);
@@ -815,6 +833,45 @@ class Script_Store {
 		do_action( 'dragoncheckoutguard_script_authorised', $row, $user_id, $fields );
 
 		return true;
+	}
+
+	/**
+	 * The value a reviewer is shown as a script's content: its content hash,
+	 * or an inline block's fingerprint when there is no hash. Pure.
+	 *
+	 * @param array<string,mixed> $row A `dcg_scripts` row.
+	 * @return string
+	 */
+	public static function shown_value( array $row ): string {
+		$value = (string) ( $row['content_hash'] ?? '' );
+
+		return '' !== $value ? $value : (string) ( $row['inline_fingerprint'] ?? '' );
+	}
+
+	/**
+	 * Whether a row still carries the content a reviewer was shown. Pure.
+	 *
+	 * @param array<string,mixed> $row      A `dcg_scripts` row.
+	 * @param string              $expected The `shown_value()` the reviewer saw.
+	 * @return bool
+	 */
+	public static function is_current( array $row, string $expected ): bool {
+		return hash_equals( self::shown_value( $row ), $expected );
+	}
+
+	/**
+	 * Whether a refused `authorise()` was refused because the script's
+	 * content moved on from what the reviewer saw: the row still exists and
+	 * no longer matches `$expected`.
+	 *
+	 * @param int    $id       Script id.
+	 * @param string $expected The `shown_value()` the reviewer saw.
+	 * @return bool
+	 */
+	public static function is_stale( int $id, string $expected ): bool {
+		$row = self::get( $id );
+
+		return null !== $row && ! self::is_current( $row, $expected );
 	}
 
 	/**

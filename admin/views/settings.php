@@ -41,6 +41,9 @@ $dragoncheckoutguard_settings = $dragoncheckoutguard_view['settings'];
 							<?php esc_html_e( 'Cart', 'dragon-checkout-guard' ); ?>
 						</label>
 					</fieldset>
+					<p class="description">
+						<?php esc_html_e( 'Scans run logged out. To read Checkout, the scan\'s own request gets a cart with one of your products in memory only: nothing is saved and no order is created. WooCommerce answers Add Payment Method with its login form, so a scan records that page as not read (it needs a signed-in customer), which is not an error; use Open & capture while logged in to record its scripts.', 'dragon-checkout-guard' ); ?>
+					</p>
 				</td>
 			</tr>
 			<tr>

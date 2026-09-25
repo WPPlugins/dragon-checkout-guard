@@ -88,16 +88,25 @@ class Admin_Actions {
 		}
 
 		$user_id = get_current_user_id();
+		$shown   = self::posted_shown();
 		$done    = 0;
 		$failed  = 0;
+		$stale   = 0;
 
 		foreach ( $ids as $id ) {
-			$result = Script_Store::authorise( $id, $user_id, $fields );
+			// A form drawn before the content was posted with it carries
+			// nothing to compare, and is authorised as before.
+			$expected = isset( $shown[ $id ] ) && '' !== $shown[ $id ] ? $shown[ $id ] : null;
+			$result   = Script_Store::authorise( $id, $user_id, $fields, $expected );
 
 			if ( true === $result ) {
 				++$done;
 			} elseif ( false === $result ) {
-				++$failed;
+				if ( null !== $expected && Script_Store::is_stale( $id, $expected ) ) {
+					++$stale;
+				} else {
+					++$failed;
+				}
 			}
 		}
 
@@ -107,11 +116,36 @@ class Admin_Actions {
 			$args['count'] = $done;
 		}
 
-		if ( $failed > 0 ) {
-			$args['failed'] = $failed;
+		if ( $failed + $stale > 0 ) {
+			$args['failed'] = $failed + $stale;
 		}
 
-		self::redirect( self::authorise_notice( $done, $failed ), $args );
+		self::redirect( self::authorise_notice( $done, $failed, $stale ), $args );
+	}
+
+	/**
+	 * The content each posted row showed when its form was drawn: the
+	 * `shown[<id>]` fields, id => `Script_Store::shown_value()`.
+	 *
+	 * @return array<int,string>
+	 */
+	private static function posted_shown(): array {
+		if ( ! isset( $_POST['shown'] ) || ! is_array( $_POST['shown'] ) ) {
+			return array();
+		}
+
+		$shown = array();
+
+		foreach ( wp_unslash( $_POST['shown'] ) as $raw_id => $raw_value ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each key is cast with absint() and each value is held to a hex pattern below.
+			$id    = absint( $raw_id );
+			$value = is_string( $raw_value ) ? strtolower( trim( $raw_value ) ) : '';
+
+			if ( $id > 0 && 1 === preg_match( '/^[0-9a-f]{1,128}$/', $value ) ) {
+				$shown[ $id ] = $value;
+			}
+		}
+
+		return $shown;
 	}
 
 	/**
@@ -129,15 +163,24 @@ class Admin_Actions {
 	 * the others sitting in New with nobody looking for them, so it names
 	 * both numbers.
 	 *
-	 * Pure, so the four outcomes are testable on their own.
+	 * A row whose content changed after the form was drawn is refused and
+	 * reported as such: authorising content the reviewer never saw is the
+	 * one thing the check exists to prevent.
+	 *
+	 * Pure, so the outcomes are testable on their own.
 	 *
 	 * @param int $done   Rows authorised.
 	 * @param int $failed Rows whose write the store refused.
+	 * @param int $stale  Rows refused because their content changed since the form was drawn.
 	 * @return string Notice code (see `Admin::notice_messages()`).
 	 */
-	public static function authorise_notice( int $done, int $failed ): string {
+	public static function authorise_notice( int $done, int $failed, int $stale = 0 ): string {
 		if ( $done > 0 ) {
-			return $failed > 0 ? 'authorised_partial' : 'authorised';
+			return $failed + $stale > 0 ? 'authorised_partial' : 'authorised';
+		}
+
+		if ( $stale > 0 ) {
+			return 'authorise_stale';
 		}
 
 		return $failed > 0 ? 'change_failed' : 'not_found';

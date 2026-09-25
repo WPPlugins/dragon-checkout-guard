@@ -29,6 +29,8 @@ class Plugin {
 	 *
 	 * `Server_Capture` hooks itself only outside the admin: it is a
 	 * pageview-path component with nothing to do on an admin screen.
+	 * `Scan_Cart`, which gives the scan's own Checkout loopback an
+	 * in-memory cart, is the same.
 	 * `Collector` registers unconditionally - its REST route has to exist
 	 * on a REST request, and its enqueue hook only fires on the front end
 	 * anyway. `Admin` (the menu, the screens, and every `admin_post_*`/AJAX
@@ -75,6 +77,7 @@ class Plugin {
 			add_action( 'admin_init', array( __CLASS__, 'add_privacy_policy_content' ) );
 		} else {
 			Server_Capture::init_hooks();
+			Scan_Cart::init_hooks();
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {

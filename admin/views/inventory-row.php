@@ -82,6 +82,12 @@ foreach ( $dragoncheckoutguard_row_pages as $dragoncheckoutguard_source_types ) 
 			form="dragoncheckoutguard-bulk"
 			data-dragoncheckoutguard-row-checkbox="1"
 		/>
+		<input
+			type="hidden"
+			name="shown[<?php echo esc_attr( (string) $dragoncheckoutguard_row_id ); ?>]"
+			value="<?php echo esc_attr( Script_Store::shown_value( $dragoncheckoutguard_row ) ); ?>"
+			form="dragoncheckoutguard-bulk"
+		/>
 	</th>
 
 	<td class="column-source">
@@ -195,6 +201,7 @@ foreach ( $dragoncheckoutguard_row_pages as $dragoncheckoutguard_source_types ) 
 					<?php wp_nonce_field( 'dragoncheckoutguard_authorise' ); ?>
 					<input type="hidden" name="action" value="dragoncheckoutguard_authorise" />
 					<input type="hidden" name="id" value="<?php echo esc_attr( (string) $dragoncheckoutguard_row_id ); ?>" />
+					<input type="hidden" name="shown[<?php echo esc_attr( (string) $dragoncheckoutguard_row_id ); ?>]" value="<?php echo esc_attr( Script_Store::shown_value( $dragoncheckoutguard_row ) ); ?>" />
 					<input type="hidden" name="status" value="<?php echo esc_attr( $dragoncheckoutguard_status ); ?>" />
 					<input type="hidden" name="s" value="<?php echo esc_attr( (string) $dragoncheckoutguard_view['search'] ); ?>" />
 					<input type="hidden" name="paged" value="<?php echo esc_attr( (string) $dragoncheckoutguard_paged ); ?>" />
@@ -316,11 +323,19 @@ foreach ( $dragoncheckoutguard_row_pages as $dragoncheckoutguard_source_types ) 
 								<span class="dragoncheckoutguard-muted" title="<?php echo esc_attr( Admin::absolute( (string) $dragoncheckoutguard_event['created_at'] ) ); ?>">
 									<?php echo esc_html( Admin::ago( (string) $dragoncheckoutguard_event['created_at'] ) ); ?>
 								</span>
+								<?php
+								$dragoncheckoutguard_explanation = 'changed' === (string) $dragoncheckoutguard_event['event']
+									? Admin::change_explanation( $dragoncheckoutguard_event['payload'] ?? array(), $dragoncheckoutguard_row, (string) $dragoncheckoutguard_event['created_at'] )
+									: '';
+								?>
+								<?php if ( '' !== $dragoncheckoutguard_explanation ) : ?>
+									<div><?php echo esc_html( $dragoncheckoutguard_explanation ); ?></div>
+								<?php endif; ?>
 								<?php if ( ! empty( $dragoncheckoutguard_event['payload'] ) ) : ?>
 									<details>
 										<summary><?php esc_html_e( 'Technical detail', 'dragon-checkout-guard' ); ?></summary>
 										<code class="dragoncheckoutguard-wrap-anywhere">
-											<?php echo esc_html( (string) wp_json_encode( $dragoncheckoutguard_event['payload'] ) ); ?>
+											<?php echo esc_textarea( (string) wp_json_encode( $dragoncheckoutguard_event['payload'] ) ); ?>
 										</code>
 									</details>
 								<?php endif; ?>

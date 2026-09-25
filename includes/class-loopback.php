@@ -34,9 +34,13 @@ class Loopback {
 	 * Fetch a page key's own URL, with a capture token attached unless
 	 * `$with_token` is false.
 	 *
-	 * Without a token the request is an ordinary logged-out pageview: the
-	 * site answers it exactly as it answers a shopper, which is what a
-	 * header observation needs. Its `token` is ''.
+	 * Without a capture token the request is an ordinary logged-out
+	 * pageview: the site answers it exactly as it answers a shopper, which
+	 * is what a header observation needs. Its `token` is ''. Checkout is
+	 * the one exception: its probe carries a `probe` token, which arms
+	 * nothing but the scan cart (see `Scan_Cart`), because WooCommerce
+	 * redirects an empty-cart checkout and the probe would otherwise never
+	 * see the page's own headers.
 	 *
 	 * @param string $page_key   Page key (see `Scope::page_keys()`).
 	 * @param bool   $with_token Whether to ask for a full capture.
@@ -64,8 +68,10 @@ class Loopback {
 			);
 		}
 
-		$token       = $with_token ? Capture_Token::mint( 'loopback', $page_key ) : '';
-		$request_url = $with_token ? add_query_arg( Capture_Token::REQUEST_PARAM, $token, $url ) : $url;
+		$purpose     = self::token_purpose( $page_key, $with_token );
+		$sent_token  = '' !== $purpose ? Capture_Token::mint( $purpose, $page_key ) : '';
+		$request_url = '' !== $sent_token ? add_query_arg( Capture_Token::REQUEST_PARAM, $sent_token, $url ) : $url;
+		$token       = $with_token ? $sent_token : '';
 
 		$response = wp_safe_remote_get(
 			$request_url,
@@ -96,16 +102,15 @@ class Loopback {
 			// reported rather than chased. In practice it usually means the
 			// page needs state the loopback has no way to carry: WooCommerce
 			// bounces an empty-cart checkout back to the cart, for example.
+			$cart_state = self::header_value( $headers, Scan_Cart::STATE_HEADER );
+
 			return new \WP_Error(
 				'dragoncheckoutguard_redirected',
-				sprintf(
-					/* translators: %d: HTTP status code. */
-					__( 'Loopback request was redirected (HTTP %d). The page may need a cart or a signed-in session, which a scan cannot supply; it is still captured passively when a real shopper visits it.', 'dragon-checkout-guard' ),
-					$status
-				),
+				self::redirect_message( $status, $cart_state ),
 				array(
 					'status'   => $status,
 					'location' => isset( $headers['location'] ) ? (string) $headers['location'] : '',
+					'cart'     => $cart_state,
 				)
 			);
 		}
@@ -153,6 +158,71 @@ class Loopback {
 	}
 
 	/**
+	 * The purpose of the token a fetch carries, or '' for none. Pure.
+	 *
+	 * @param string $page_key   Page key.
+	 * @param bool   $with_token Whether the fetch asks for a full capture.
+	 * @return string `loopback`, `probe` or ''.
+	 */
+	public static function token_purpose( string $page_key, bool $with_token ): string {
+		if ( $with_token ) {
+			return 'loopback';
+		}
+
+		return Scan_Cart::PAGE_KEY === $page_key ? Scan_Cart::PURPOSE_PROBE : '';
+	}
+
+	/**
+	 * Why a redirected loopback was not read. Pure apart from translation.
+	 *
+	 * @param int    $status     HTTP status code.
+	 * @param string $cart_state The serving request's `Scan_Cart::STATE_HEADER`, or ''.
+	 * @return string
+	 */
+	public static function redirect_message( int $status, string $cart_state ): string {
+		if ( Scan_Cart::STATE_NO_PRODUCT === $cart_state ) {
+			return sprintf(
+				/* translators: 1: HTTP status code, 2: filter name, 3: number of products looked at. */
+				__( 'Loopback request was redirected (HTTP %1$d). The scan found no product to put in its cart (it looks for a published, purchasable, in-stock simple product priced above zero among your first %3$s simple products by ID, or uses the one chosen with the %2$s filter), so WooCommerce sent the empty-cart checkout to the cart. The page is still captured passively when a real shopper visits it.', 'dragon-checkout-guard' ),
+				$status,
+				'dragoncheckoutguard_scan_cart_product',
+				number_format_i18n( Scan_Cart::CANDIDATE_LIMIT * Scan_Cart::CANDIDATE_PAGES )
+			);
+		}
+
+		return sprintf(
+			/* translators: %d: HTTP status code. */
+			__( 'Loopback request was redirected (HTTP %d). The page may need a signed-in session or something else the scan does not have; it is still captured passively when a real shopper visits it.', 'dragon-checkout-guard' ),
+			$status
+		);
+	}
+
+	/**
+	 * One response header's value, matched case-insensitively.
+	 *
+	 * @param array<string,mixed> $headers Response headers.
+	 * @param string              $name    Header name.
+	 * @return string Value, or '' when absent.
+	 */
+	private static function header_value( array $headers, string $name ): string {
+		$wanted = strtolower( $name );
+
+		foreach ( $headers as $key => $value ) {
+			if ( strtolower( trim( (string) $key ) ) !== $wanted ) {
+				continue;
+			}
+
+			if ( is_array( $value ) ) {
+				$value = reset( $value );
+			}
+
+			return trim( (string) $value );
+		}
+
+		return '';
+	}
+
+	/**
 	 * Whether **this** fetch's own request was captured server-side, as
 	 * opposed to a cache answering in front of PHP.
 	 *
@@ -191,21 +261,8 @@ class Loopback {
 	 */
 	private static function capture_header( array $response ): string {
 		$headers = isset( $response['headers'] ) && is_array( $response['headers'] ) ? $response['headers'] : array();
-		$wanted  = strtolower( Server_Capture::CAPTURE_HEADER );
 
-		foreach ( $headers as $name => $value ) {
-			if ( strtolower( trim( (string) $name ) ) !== $wanted ) {
-				continue;
-			}
-
-			if ( is_array( $value ) ) {
-				$value = reset( $value );
-			}
-
-			return trim( (string) $value );
-		}
-
-		return '';
+		return self::header_value( $headers, Server_Capture::CAPTURE_HEADER );
 	}
 
 	/**

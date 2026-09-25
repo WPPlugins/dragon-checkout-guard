@@ -342,10 +342,12 @@ class Admin {
 			return null;
 		}
 
-		$error   = (string) ( $result['error'] ?? '' );
-		$message = 'needs_order' === $error
-			? __( 'Order Pay only exists for a real order, so a loopback scan cannot reach it. Open a real order-pay URL with capture armed instead.', 'dragon-checkout-guard' )
-			: $error;
+		$error    = (string) ( $result['error'] ?? '' );
+		$messages = array(
+			'needs_order' => __( 'Order Pay only exists for a real order, so a loopback scan cannot reach it. Open a real order-pay URL with capture armed instead.', 'dragon-checkout-guard' ),
+			'needs_login' => __( 'This page needs a signed-in customer, and the scan is logged out, so it got the login form and did not read the page. Use Open & capture while logged in instead.', 'dragon-checkout-guard' ),
+		);
+		$message  = $messages[ $error ] ?? $error;
 
 		return array(
 			'status'  => $status,
@@ -564,6 +566,7 @@ class Admin {
 			'headers_baselined'         => __( 'Header baseline recorded', 'dragon-checkout-guard' ),
 			'headers_changed'           => __( 'Headers changed', 'dragon-checkout-guard' ),
 			'baseline_accepted'         => __( 'New header baseline accepted', 'dragon-checkout-guard' ),
+			'headers_discarded'         => __( 'Header records removed: they came from the login form, not the page', 'dragon-checkout-guard' ),
 			'collector_tripped'         => __( 'Browser collector paused', 'dragon-checkout-guard' ),
 			'settings_changed'          => __( 'Settings changed', 'dragon-checkout-guard' ),
 			'observations_cleared'      => __( 'Browser observations cleared', 'dragon-checkout-guard' ),
@@ -571,6 +574,55 @@ class Admin {
 		);
 
 		return $labels[ $code ] ?? $code;
+	}
+
+	/**
+	 * A plain-language reason for a `changed` event in a script's history,
+	 * for the owner and the assessor reading it. The hashes stay in the
+	 * event's technical detail.
+	 *
+	 * The authorisation date is named only when the script is authorised
+	 * now and was authorised before the change: a later re-approval must
+	 * not make an older change read as a departure from a version nobody
+	 * had approved yet.
+	 *
+	 * @param mixed               $payload  The event's decoded payload.
+	 * @param array<string,mixed> $row      The script's `dcg_scripts` row.
+	 * @param string              $event_at The event's `created_at`, UTC.
+	 * @return string Already-localised plain text, or '' for a change with its own label.
+	 */
+	public static function change_explanation( $payload, array $row, string $event_at ): string {
+		$payload = is_array( $payload ) ? $payload : array();
+
+		if ( 'fingerprint_upgrade' === ( $payload['reason'] ?? '' ) ) {
+			return '';
+		}
+
+		$inline = 'inline' === ( $payload['kind'] ?? '' ) || '' === (string) ( $row['src'] ?? '' );
+
+		$authorised_at = (string) ( $row['authorised_at'] ?? '' );
+		$authorised_ts = '' === $authorised_at || 0 === strpos( $authorised_at, '0000-00-00' ) ? false : strtotime( $authorised_at . ' UTC' );
+		$event_ts      = strtotime( $event_at . ' UTC' );
+
+		if ( 'authorised' === (string) ( $row['status'] ?? '' ) && false !== $authorised_ts && false !== $event_ts && $authorised_ts <= $event_ts ) {
+			$date = (string) wp_date( (string) get_option( 'date_format' ), $authorised_ts );
+
+			return $inline
+				? sprintf(
+					/* translators: %s: date the script was authorised. */
+					__( "This inline script's contents differ from the version you authorised on %s.", 'dragon-checkout-guard' ),
+					$date
+				)
+				: sprintf(
+					/* translators: %s: date the script was authorised. */
+					__( "The file's contents differ from the version you authorised on %s.", 'dragon-checkout-guard' ),
+					$date
+				);
+		}
+
+		return $inline
+			? __( "This inline script's contents differ from the version last seen on the page.", 'dragon-checkout-guard' )
+			: __( "The file's contents differ from the version recorded when it was last checked.", 'dragon-checkout-guard' );
 	}
 
 	/**
@@ -726,11 +778,12 @@ class Admin {
 					number_format_i18n( max( 1, $count ) )
 				) . ' ' . sprintf(
 					/* translators: %s: number of scripts whose authorisation could not be saved. */
-					_n( '%s could not be saved and was left unchanged.', '%s could not be saved and were left unchanged.', max( 1, $failed ), 'dragon-checkout-guard' ),
+					_n( '%s was left unchanged: it could not be saved, or it changed after this page was loaded.', '%s were left unchanged: they could not be saved, or they changed after this page was loaded.', max( 1, $failed ), 'dragon-checkout-guard' ),
 					number_format_i18n( max( 1, $failed ) )
 				),
 				'warning',
 			),
+			'authorise_stale'        => array( __( 'Nothing was authorised: the script changed after this page was loaded, so what you reviewed is no longer what runs. Review the current version and authorise again.', 'dragon-checkout-guard' ), 'error' ),
 			'nothing_selected'       => array( __( 'No scripts were selected.', 'dragon-checkout-guard' ), 'warning' ),
 			'revoked'                => array( __( 'Authorisation revoked. The script is back in New.', 'dragon-checkout-guard' ), 'success' ),
 			'ignored'                => array( __( 'Script ignored. It stays in the record but is out of the review queue.', 'dragon-checkout-guard' ), 'success' ),

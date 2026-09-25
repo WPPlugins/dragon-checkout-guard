@@ -56,6 +56,17 @@ class Export {
 	);
 
 	/**
+	 * Every `outcome` a check-record row can carry.
+	 */
+	const OUTCOMES = array(
+		'no change',
+		'changes recorded',
+		'header changes recorded',
+		'script and header changes recorded',
+		'incomplete',
+	);
+
+	/**
 	 * Check-record columns, in output order.
 	 */
 	const EVIDENCE_COLUMNS = array(
@@ -68,7 +79,23 @@ class Export {
 		'outstanding_changes',
 		'headers_outstanding',
 		'outcome',
+		'pages_read',
+		'pages_not_read',
+		'hashes_checked',
 	);
+
+	/**
+	 * `page_status` codes (see `Scanner::page_record_status()`) that mean
+	 * the page's own response was read.
+	 */
+	const READ_PAGE_STATUSES = array( 'read', 'read_incomplete' );
+
+	/**
+	 * `page_status` codes that are neither read nor a failure: a page a
+	 * loopback scan cannot reach by design (Order Pay needs a real order,
+	 * Add Payment Method a signed-in customer).
+	 */
+	const PASSIVE_PAGE_STATUSES = array( 'skipped', 'needs_login' );
 
 	/**
 	 * How many days of check record the evidence export covers by default.
@@ -183,8 +210,9 @@ class Export {
 				continue;
 			}
 
-			$payload = isset( $event['payload'] ) && is_array( $event['payload'] ) ? $event['payload'] : array();
-			$pages   = isset( $payload['pages'] ) && is_array( $payload['pages'] ) ? $payload['pages'] : array();
+			$payload     = isset( $event['payload'] ) && is_array( $event['payload'] ) ? $event['payload'] : array();
+			$pages       = isset( $payload['pages'] ) && is_array( $payload['pages'] ) ? $payload['pages'] : array();
+			$page_status = self::page_status( $payload );
 
 			$new = (int) ( $payload['new'] ?? 0 );
 
@@ -194,6 +222,10 @@ class Export {
 			$detected    = (int) ( $payload['changed_detected'] ?? 0 );
 			$outstanding = (int) ( $payload['outstanding_changes'] ?? $payload['changed_total'] ?? 0 );
 			$headers     = (int) ( $payload['headers_outstanding'] ?? $payload['headers_changed'] ?? 0 );
+
+			// Header changes found by this check. A record written before
+			// they were counted has none and keeps its old outcome.
+			$headers_detected = (int) ( $payload['headers_detected'] ?? 0 );
 
 			$rows[] = array(
 				'checked_at'          => self::moment( $event['created_at'] ?? '' ),
@@ -207,11 +239,179 @@ class Export {
 				// The outcome is about THIS check: a backlog nobody has
 				// reviewed yet does not make every later check read as
 				// though it found something new.
-				'outcome'             => ( 0 === $new && 0 === $detected ) ? 'no change' : 'changes recorded',
+				'outcome'             => self::check_outcome( $new, $detected, $page_status, $headers_detected ),
+				// Empty for a record written before pages were tracked one
+				// by one: what it read was never stored, and a guess here
+				// would be a claim the record does not make.
+				'pages_read'          => null === $page_status ? '' : (string) count( array_intersect( $page_status, self::READ_PAGE_STATUSES ) ),
+				'pages_not_read'      => null === $page_status ? '' : self::pages_not_read( $page_status ),
+				'hashes_checked'      => isset( $payload['hashes_checked'] ) && is_numeric( $payload['hashes_checked'] ) ? (string) (int) $payload['hashes_checked'] : '',
 			);
 		}
 
 		return $rows;
+	}
+
+	/**
+	 * A check's outcome. Pure.
+	 *
+	 * - `incomplete`: no page was read, or a page in the run could not be
+	 *   read (or read in full) and the run found nothing new. "No change"
+	 *   would be a claim about pages nobody looked at.
+	 * - `changes recorded`: the run found a new script or a changed one.
+	 * - `header changes recorded`: the run found a monitored response
+	 *   header added, removed or changed, and no script change.
+	 * - `script and header changes recorded`: both.
+	 * - `no change`: every page in the run was read and nothing moved.
+	 *
+	 * A skipped page (Order Pay, which only exists for a real order) or one
+	 * that needs a signed-in customer (Add Payment Method) is neither read
+	 * nor failed. `$page_status` is null for a record written
+	 * before pages were tracked one by one, which keeps its old outcome.
+	 *
+	 * @param int                       $new_count        New scripts found by the run.
+	 * @param int                       $detected         Script changes found by the run.
+	 * @param array<string,string>|null $page_status      Page key => `page_status` code, or null.
+	 * @param int                       $headers_detected Header changes found by the run.
+	 * @return string One of `OUTCOMES`.
+	 */
+	public static function check_outcome( int $new_count, int $detected, ?array $page_status, int $headers_detected = 0 ): string {
+		$scripts = 0 !== $new_count || 0 !== $detected;
+		$headers = 0 !== $headers_detected;
+
+		if ( $scripts && $headers ) {
+			$found = 'script and header changes recorded';
+		} elseif ( $headers ) {
+			$found = 'header changes recorded';
+		} elseif ( $scripts ) {
+			$found = 'changes recorded';
+		} else {
+			$found = null;
+		}
+
+		if ( null === $page_status ) {
+			return $found ?? 'no change';
+		}
+
+		if ( array() === array_intersect( $page_status, self::READ_PAGE_STATUSES ) ) {
+			return 'incomplete';
+		}
+
+		if ( null !== $found ) {
+			return $found;
+		}
+
+		foreach ( $page_status as $status ) {
+			if ( 'read' !== $status && ! in_array( $status, self::PASSIVE_PAGE_STATUSES, true ) ) {
+				return 'incomplete';
+			}
+		}
+
+		return 'no change';
+	}
+
+	/**
+	 * Whether an `evidence` payload records a check of the pages: at least
+	 * one page was read. A record written before pages were tracked one by
+	 * one counts, as it always did. Pure.
+	 *
+	 * @param array<string,mixed> $payload `evidence` event payload.
+	 * @return bool
+	 */
+	public static function counts_as_check( array $payload ): bool {
+		$page_status = self::page_status( $payload );
+
+		return null === $page_status || array() !== array_intersect( $page_status, self::READ_PAGE_STATUSES );
+	}
+
+	/**
+	 * The per-page statuses a payload carries, or null for a record written
+	 * before they were stored.
+	 *
+	 * @param array<string,mixed> $payload `evidence` event payload.
+	 * @return array<string,string>|null
+	 */
+	private static function page_status( array $payload ): ?array {
+		if ( ! isset( $payload['page_status'] ) || ! is_array( $payload['page_status'] ) ) {
+			return null;
+		}
+
+		$statuses = array();
+
+		foreach ( $payload['page_status'] as $key => $status ) {
+			if ( is_scalar( $status ) ) {
+				$statuses[ (string) $key ] = (string) $status;
+			}
+		}
+
+		return $statuses;
+	}
+
+	/**
+	 * The CSV cell listing each page the run did not read in full, as
+	 * `key:status` pairs separated by spaces (e.g.
+	 * `checkout:redirected_to_cart order_pay:skipped`).
+	 *
+	 * @param array<string,string> $page_status Page key => `page_status` code.
+	 * @return string
+	 */
+	private static function pages_not_read( array $page_status ): string {
+		$pairs = array();
+
+		foreach ( $page_status as $key => $status ) {
+			if ( 'read' !== $status ) {
+				$pairs[] = $key . ':' . $status;
+			}
+		}
+
+		return implode( ' ', $pairs );
+	}
+
+	/**
+	 * The printable form of a `pages_not_read` cell: each page's label and
+	 * what happened to it, as a list.
+	 *
+	 * @param string               $cell        The cell, as `pages_not_read` wrote it.
+	 * @param array<string,string> $page_labels Page key => label.
+	 * @return string Already-localised plain text; escape it at the echo site.
+	 */
+	public static function pages_not_read_label( string $cell, array $page_labels = array() ): string {
+		$parts = array();
+
+		foreach ( (array) preg_split( '/\s+/', trim( $cell ), -1, PREG_SPLIT_NO_EMPTY ) as $pair ) {
+			$split  = strrpos( $pair, ':' );
+			$key    = false === $split ? $pair : substr( $pair, 0, $split );
+			$status = false === $split ? '' : substr( $pair, $split + 1 );
+
+			$parts[] = sprintf(
+				/* translators: 1: page name, 2: what happened to the page during the check. */
+				_x( '%1$s: %2$s', 'check record: page and what happened to it', 'dragon-checkout-guard' ),
+				$page_labels[ $key ] ?? $key,
+				self::page_status_label( $status )
+			);
+		}
+
+		return implode( wp_get_list_item_separator(), $parts );
+	}
+
+	/**
+	 * The human wording of one `page_status` code.
+	 *
+	 * @param string $status `page_status` code.
+	 * @return string Already-localised plain text; escape it at the echo site.
+	 */
+	public static function page_status_label( string $status ): string {
+		$labels = array(
+			'read'               => __( 'read', 'dragon-checkout-guard' ),
+			'read_incomplete'    => __( 'read, but not everything on it could be recorded', 'dragon-checkout-guard' ),
+			'skipped'            => __( 'skipped, it only exists for a real order', 'dragon-checkout-guard' ),
+			'needs_login'        => __( 'not read, it needs a signed-in customer and the scan is logged out', 'dragon-checkout-guard' ),
+			'redirected_to_cart' => __( 'not read, it redirected to the cart (an empty cart)', 'dragon-checkout-guard' ),
+			'redirected'         => __( 'not read, it redirected elsewhere', 'dragon-checkout-guard' ),
+			'not_read'           => __( 'not read, the request failed', 'dragon-checkout-guard' ),
+		);
+
+		return $labels[ $status ] ?? $status;
 	}
 
 	/**
@@ -365,13 +565,16 @@ class Export {
 	 * The human name for a check-record row's `outcome`, for the printable
 	 * report.
 	 *
-	 * @param string $outcome 'no change' or 'changes recorded'.
+	 * @param string $outcome One of `OUTCOMES`.
 	 * @return string Already-localised plain text; escape it at the echo site.
 	 */
 	public static function outcome_label( string $outcome ): string {
 		$labels = array(
-			'no change'        => __( 'No change', 'dragon-checkout-guard' ),
-			'changes recorded' => __( 'Changes recorded', 'dragon-checkout-guard' ),
+			'no change'                          => __( 'No change', 'dragon-checkout-guard' ),
+			'changes recorded'                   => __( 'Changes recorded', 'dragon-checkout-guard' ),
+			'header changes recorded'            => __( 'Change detected: security headers', 'dragon-checkout-guard' ),
+			'script and header changes recorded' => __( 'Changes detected: scripts and security headers', 'dragon-checkout-guard' ),
+			'incomplete'                         => __( 'Incomplete: not every page was read', 'dragon-checkout-guard' ),
 		);
 
 		return $labels[ $outcome ] ?? $outcome;
@@ -411,6 +614,9 @@ class Export {
 			'outstanding_changes' => __( 'Scripts still flagged', 'dragon-checkout-guard' ),
 			'headers_outstanding' => __( 'Headers still flagged', 'dragon-checkout-guard' ),
 			'outcome'             => __( 'Outcome', 'dragon-checkout-guard' ),
+			'pages_read'          => __( 'Pages read', 'dragon-checkout-guard' ),
+			'pages_not_read'      => __( 'Pages not read in full', 'dragon-checkout-guard' ),
+			'hashes_checked'      => __( 'Script hashes verified', 'dragon-checkout-guard' ),
 		);
 	}
 

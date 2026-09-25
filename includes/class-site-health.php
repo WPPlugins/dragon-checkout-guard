@@ -55,6 +55,12 @@ class Site_Health {
 	const MAX_CHECK_AGE = 8 * DAY_IN_SECONDS;
 
 	/**
+	 * How many of the newest `evidence` events are searched for the last
+	 * run that read a page.
+	 */
+	const CHECK_LOOKBACK = 200;
+
+	/**
 	 * Register this plugin's direct tests.
 	 *
 	 * Nothing is registered when no page is in scope: a site that has not
@@ -97,10 +103,20 @@ class Site_Health {
 	 * @return array<string,mixed>
 	 */
 	public static function test_weekly(): array {
+		$latest = self::latest_check(
+			Events::query(
+				array(
+					'event'    => 'evidence',
+					'per_page' => self::CHECK_LOOKBACK,
+				)
+			)
+		);
+
 		return self::evaluate_weekly(
-			self::last_check_timestamp(),
+			$latest['check'],
 			time(),
-			Admin::url( array( 'tab' => 'inventory' ) )
+			Admin::url( array( 'tab' => 'inventory' ) ),
+			$latest['attempt']
 		);
 	}
 
@@ -146,33 +162,70 @@ class Site_Health {
 	}
 
 	/**
-	 * When the last completed scan recorded its `evidence` event, as a Unix
-	 * timestamp.
+	 * When the last completed check was recorded, as a Unix timestamp: the
+	 * newest `evidence` event that read at least one page (see
+	 * `Export::counts_as_check()`), among the newest `CHECK_LOOKBACK`.
+	 *
+	 * @return int|null Timestamp, or null when no check has been recorded.
+	 */
+	public static function last_check_timestamp(): ?int {
+		return self::latest_check(
+			Events::query(
+				array(
+					'event'    => 'evidence',
+					'per_page' => self::CHECK_LOOKBACK,
+				)
+			)
+		)['check'];
+	}
+
+	/**
+	 * The newest check that read a page, and the newest run of any kind,
+	 * from `evidence` events ordered newest first. Pure.
 	 *
 	 * `created_at` is stored in UTC, so it is parsed as UTC rather than in
 	 * the server's timezone. `strtotime()` answers false for anything it
 	 * cannot parse, and false must not become 0: a zero would read as
 	 * "checked in 1970" and flag the site for the wrong reason.
 	 *
-	 * @return int|null Timestamp, or null when no check has been recorded.
+	 * A run that read no page (every loopback failed or was redirected) is
+	 * not a check of the pages: it is the `attempt`, never the `check`.
+	 *
+	 * @param array<int,array<string,mixed>> $events `evidence` events, newest first, payloads decoded.
+	 * @return array{check:?int,attempt:?int}
 	 */
-	public static function last_check_timestamp(): ?int {
-		$rows = Events::query(
-			array(
-				'event'    => 'evidence',
-				'per_page' => 1,
-			)
-		);
+	public static function latest_check( array $events ): array {
+		$check   = null;
+		$attempt = null;
 
-		$created_at = isset( $rows[0]['created_at'] ) ? (string) $rows[0]['created_at'] : '';
+		foreach ( $events as $event ) {
+			if ( ! is_array( $event ) ) {
+				continue;
+			}
 
-		if ( '' === $created_at ) {
-			return null;
+			$created_at = isset( $event['created_at'] ) ? (string) $event['created_at'] : '';
+			$timestamp  = '' === $created_at ? false : strtotime( $created_at . ' UTC' );
+
+			if ( false === $timestamp ) {
+				continue;
+			}
+
+			if ( null === $attempt ) {
+				$attempt = (int) $timestamp;
+			}
+
+			$payload = isset( $event['payload'] ) && is_array( $event['payload'] ) ? $event['payload'] : array();
+
+			if ( Export::counts_as_check( $payload ) ) {
+				$check = (int) $timestamp;
+				break;
+			}
 		}
 
-		$timestamp = strtotime( $created_at . ' UTC' );
-
-		return false === $timestamp ? null : (int) $timestamp;
+		return array(
+			'check'   => $check,
+			'attempt' => $attempt,
+		);
 	}
 
 	/**
@@ -186,7 +239,7 @@ class Site_Health {
 	 * @param string   $url           Admin URL the action links to; omitted when empty.
 	 * @return array<string,mixed>
 	 */
-	public static function evaluate_weekly( ?int $last_check_ts, int $now, string $url = '' ): array {
+	public static function evaluate_weekly( ?int $last_check_ts, int $now, string $url = '', ?int $last_attempt_ts = null ): array {
 		if ( null !== $last_check_ts && ( $now - $last_check_ts ) <= self::MAX_CHECK_AGE ) {
 			return self::result(
 				self::TEST_WEEKLY,
@@ -202,13 +255,23 @@ class Site_Health {
 			);
 		}
 
-		$description = null === $last_check_ts
-			? __( 'No completed check has been recorded yet, so there is nothing on file showing what runs on your payment pages. Run a scan to start the record.', 'dragon-checkout-guard' )
-			: sprintf(
-				/* translators: %s: date and time of the last recorded check, in UTC. */
-				__( 'The last check of your payment pages was recorded on %s UTC, more than eight days ago. The weekly scan may have stopped running: check that WP-Cron is working on this site, or run a scan now.', 'dragon-checkout-guard' ),
-				self::format_timestamp( $last_check_ts )
+		$failed_since = null !== $last_attempt_ts && ( null === $last_check_ts || $last_attempt_ts > $last_check_ts );
+
+		if ( $failed_since ) {
+			$description = sprintf(
+				/* translators: %s: date and time of the most recent scan, in UTC. */
+				__( 'Scans are running, most recently on %s UTC, but none of the recent ones could read a payment page: each request failed or was redirected (WooCommerce sends an empty-cart checkout to the cart when the scan has no published, in-stock product with a price to put in its cart). Those runs are on the record as incomplete, not as checks. Check the Pages tab for the reason, or use Open & capture with an item in your cart.', 'dragon-checkout-guard' ),
+				self::format_timestamp( $last_attempt_ts )
 			);
+		} else {
+			$description = null === $last_check_ts
+				? __( 'No completed check has been recorded yet, so there is nothing on file showing what runs on your payment pages. Run a scan to start the record.', 'dragon-checkout-guard' )
+				: sprintf(
+					/* translators: %s: date and time of the last recorded check, in UTC. */
+					__( 'The last check of your payment pages was recorded on %s UTC, more than eight days ago. The weekly scan may have stopped running: check that WP-Cron is working on this site, or run a scan now.', 'dragon-checkout-guard' ),
+					self::format_timestamp( $last_check_ts )
+				);
+		}
 
 		return self::result(
 			self::TEST_WEEKLY,

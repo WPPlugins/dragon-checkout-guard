@@ -45,6 +45,12 @@ class Headers {
 	);
 
 	/**
+	 * Option listing the pages whose header baseline predates scans reading
+	 * untouched responses; see `adoptable_for()`.
+	 */
+	const LEGACY_PAGES_OPTION = 'dragoncheckoutguard_headers_legacy_pages';
+
+	/**
 	 * Extract the monitored headers from a raw header set.
 	 *
 	 * Accepts either the `headers_list()` shape (a list of `"Name: value"`
@@ -229,12 +235,20 @@ class Headers {
 	 *                                                 silently when they have no row yet.
 	 * @param array<int,array<string,mixed>>|null $existing Rows from `for_page()` when the
 	 *                                                 caller already loaded them; null loads them here.
+	 * @param int|null                  $detected      Set to how many headers THIS observation
+	 *                                                 found newly added, removed or changed
+	 *                                                 against the baseline: 0 for a first
+	 *                                                 baseline, a no-op, a failed write, or a
+	 *                                                 header still drifted from an earlier
+	 *                                                 observation.
 	 * @return bool False when a row write or the event insert failed, in which
 	 *              case nothing was stored. A no-op observation (nothing
 	 *              captured yet, or no transition since the last one) is true.
 	 */
-	public static function observe( string $page_key, array $current, array $adopt_if_new = array(), ?array $existing = null ): bool {
+	public static function observe( string $page_key, array $current, array $adopt_if_new = array(), ?array $existing = null, ?int &$detected = null ): bool {
 		global $wpdb;
+
+		$detected = 0;
 
 		if ( null === $existing ) {
 			$existing = self::for_page( $page_key );
@@ -419,11 +433,171 @@ class Headers {
 			return true;
 		}
 
+		$detected = self::detected_count( $since_last, $added_names, $baseline_diff );
+
 		// Outside the transaction: an add-on's own writes must not be rolled
 		// back with ours, and its own transaction would commit ours early.
 		do_action( 'dragoncheckoutguard_headers_changed', $page_key, $baseline_diff );
 
 		return true;
+	}
+
+	/**
+	 * How many headers one observation found newly added, removed or
+	 * changed: a transition since the last observation that also differs
+	 * from the baseline. A header that drifted on an earlier observation
+	 * and has not moved since is backlog, not something this observation
+	 * found, and one that returned to its baseline value is no change. Pure.
+	 *
+	 * @param array{added:array<string,string>,removed:array<string,string>,changed:array<string,array{0:string,1:string}>} $since_last    Diff against the last observed values.
+	 * @param array<int,string>                                                                                           $added_names   Added headers, less any adopted ones.
+	 * @param array{added:array<string,string>,removed:array<string,string>,changed:array<string,array{0:string,1:string}>} $baseline_diff Diff against the baseline.
+	 * @return int
+	 */
+	public static function detected_count( array $since_last, array $added_names, array $baseline_diff ): int {
+		$moved = array_unique(
+			array_merge(
+				array_map( 'strval', $added_names ),
+				array_map( 'strval', array_keys( $since_last['removed'] ?? array() ) ),
+				array_map( 'strval', array_keys( $since_last['changed'] ?? array() ) )
+			)
+		);
+
+		$drifted = array_merge(
+			array_keys( $baseline_diff['added'] ?? array() ),
+			array_keys( $baseline_diff['removed'] ?? array() ),
+			array_keys( $baseline_diff['changed'] ?? array() )
+		);
+
+		return count( array_intersect( $moved, array_map( 'strval', $drifted ) ) );
+	}
+
+	/**
+	 * The headers a scan may baseline quietly on a page, see `observe()`'s
+	 * `$adopt_if_new`.
+	 *
+	 * Only a page whose baseline was laid down before scans read headers
+	 * from an untouched response (schema version 5 and earlier, see
+	 * `Installer::install()`) can be missing the headers full mode writes
+	 * for itself. Every other page's baseline already holds whatever the
+	 * site sends, so one of those headers appearing later is news and is
+	 * flagged as added.
+	 *
+	 * @param string $page_key Page key.
+	 * @return array<int,string> Lower-cased header names; empty for most pages.
+	 */
+	public static function adoptable_for( string $page_key ): array {
+		$legacy = get_option( self::LEGACY_PAGES_OPTION, array() );
+
+		if ( ! is_array( $legacy ) || ! in_array( $page_key, array_map( 'strval', $legacy ), true ) ) {
+			return array();
+		}
+
+		return Server_Capture::MUTATED_HEADERS;
+	}
+
+	/**
+	 * Mark a page's baseline as complete once an untouched response has
+	 * been observed for it, so it adopts nothing after that.
+	 *
+	 * @param string $page_key Page key.
+	 */
+	public static function settle_legacy( string $page_key ): void {
+		$legacy = get_option( self::LEGACY_PAGES_OPTION, array() );
+
+		if ( ! is_array( $legacy ) || ! in_array( $page_key, array_map( 'strval', $legacy ), true ) ) {
+			return;
+		}
+
+		$remaining = array_values( array_diff( array_map( 'strval', $legacy ), array( $page_key ) ) );
+
+		if ( array() === $remaining ) {
+			delete_option( self::LEGACY_PAGES_OPTION );
+			return;
+		}
+
+		update_option( self::LEGACY_PAGES_OPTION, $remaining, false );
+	}
+
+	/**
+	 * Record which pages hold a baseline laid down before scans read
+	 * untouched responses: every page with a header row. Called once, on
+	 * the upgrade from such a version.
+	 *
+	 * @return void
+	 */
+	public static function seed_legacy(): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table read, once on upgrade.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT DISTINCT page_key FROM %i', self::table() ), ARRAY_A );
+		$keys = array();
+
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			if ( is_array( $row ) && isset( $row['page_key'] ) && '' !== (string) $row['page_key'] ) {
+				$keys[] = (string) $row['page_key'];
+			}
+		}
+
+		if ( array() === $keys ) {
+			return;
+		}
+
+		update_option( self::LEGACY_PAGES_OPTION, array_values( array_unique( $keys ) ), false );
+	}
+
+	/**
+	 * Remove a page's header rows that came from the login form WooCommerce
+	 * answers it with, recording the removal and what was removed.
+	 *
+	 * Before 1.0.8 every header observation of Add Payment Method was a
+	 * logged-out one (the scan's probe and shoppers' pageviews), so each of
+	 * its rows describes the login form, not the page. Nothing updates
+	 * them any more, so left alone they would stand as that page's baseline
+	 * and hold its flags open indefinitely.
+	 *
+	 * @param string $page_key Page key.
+	 * @return bool|null Null when the page has no rows; false when the delete
+	 *                   or its record failed, in which case nothing changed.
+	 */
+	public static function discard_login_form_rows( string $page_key ): ?bool {
+		global $wpdb;
+
+		$rows = self::for_page( $page_key );
+
+		if ( array() === $rows ) {
+			return null;
+		}
+
+		$removed = array();
+
+		foreach ( $rows as $row ) {
+			$removed[ (string) ( $row['header_name'] ?? '' ) ] = array(
+				'baseline' => $row['baseline_value'] ?? null,
+				'current'  => $row['current_value'] ?? null,
+			);
+		}
+
+		return Events::atomic(
+			static function () use ( $wpdb, $page_key, $removed ): bool {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table delete; one-off removal of rows recorded from a login form.
+				$deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE page_key = %s', self::table(), $page_key ) );
+
+				if ( false === $deleted ) {
+					return false;
+				}
+
+				return Events::record(
+					'headers_discarded',
+					null,
+					array(
+						'page_key' => $page_key,
+						'reason'   => 'needs_login',
+						'headers'  => $removed,
+					)
+				);
+			}
+		);
 	}
 
 	/**

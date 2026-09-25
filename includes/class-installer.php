@@ -32,7 +32,7 @@ class Installer {
 	 * never reach a newly added confirmation: the installations needing the repair
 	 * are exactly the ones that would skip it.
 	 */
-	const DB_VERSION = '6';
+	const DB_VERSION = '7';
 
 	/**
 	 * Option holding the installed schema version.
@@ -398,6 +398,8 @@ class Installer {
 	 * @return bool
 	 */
 	private static function install(): bool {
+		$previous = (string) get_option( self::VERSION_OPTION, '' );
+
 		self::ensure_token();
 
 		if ( ! self::create_tables() ) {
@@ -411,6 +413,19 @@ class Installer {
 		// Best effort: a row it cannot re-key keeps its old key, and the
 		// script is recorded again as a new row on its next sighting.
 		Script_Store::rekey_legacy_srcs( home_url( '/' ) );
+
+		// Schema 5 and earlier baselined headers from the scan's own
+		// response, which left out the two headers it writes for itself.
+		if ( '' !== $previous && (int) $previous < 6 ) {
+			Headers::seed_legacy();
+		}
+
+		// Schema 6 and earlier recorded Add Payment Method's headers from
+		// the login form a logged-out request gets. Best effort: a refused
+		// delete leaves the rows as they were and records nothing.
+		if ( '' !== $previous && (int) $previous < 7 ) {
+			Headers::discard_login_form_rows( 'add_payment_method' );
+		}
 
 		update_option( self::VERSION_OPTION, self::DB_VERSION );
 
