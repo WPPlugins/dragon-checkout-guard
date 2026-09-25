@@ -381,6 +381,18 @@ class Observations {
 	 *              unknown, already confirmed, or the delete failed.
 	 */
 	public static function dismiss( int $obs_id ): bool {
+		return 'dismissed' === self::dismiss_outcome( $obs_id );
+	}
+
+	/**
+	 * Dismiss an observation, saying what happened: `dismissed`, `failed`
+	 * (the delete was refused), `confirmed` (the row exists but was
+	 * promoted into the inventory, so it is kept) or `not_found`.
+	 *
+	 * @param int $obs_id Observation id.
+	 * @return string
+	 */
+	public static function dismiss_outcome( int $obs_id ): string {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table delete.
@@ -393,7 +405,25 @@ class Observations {
 			array( '%d', '%d' )
 		);
 
-		return is_int( $deleted ) && $deleted > 0;
+		if ( is_int( $deleted ) && $deleted > 0 ) {
+			return 'dismissed';
+		}
+
+		if ( false === $deleted ) {
+			return 'failed';
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table read; why nothing was deleted.
+		$row = $wpdb->get_row(
+			$wpdb->prepare( 'SELECT id, confirmed_script_id FROM %i WHERE id = %d', self::table(), $obs_id ),
+			ARRAY_A
+		);
+
+		if ( is_array( $row ) && null !== ( $row['confirmed_script_id'] ?? null ) ) {
+			return 'confirmed';
+		}
+
+		return 'not_found';
 	}
 
 	/**

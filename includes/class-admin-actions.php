@@ -249,7 +249,24 @@ class Admin_Actions {
 		// into the script registry, so the store refuses and the admin is
 		// told nothing happened rather than shown a success for a row that
 		// is still there.
-		self::redirect( Observations::dismiss( $id ) ? 'dismissed' : 'not_found', array( 'status' => 'browser' ) );
+		self::redirect( self::dismiss_notice( Observations::dismiss_outcome( $id ) ), array( 'status' => 'browser' ) );
+	}
+
+	/**
+	 * The notice for a single dismissal's outcome (see
+	 * `Observations::dismiss_outcome()`). Pure.
+	 *
+	 * @param string $outcome `dismissed`|`failed`|`confirmed`|`not_found`.
+	 * @return string
+	 */
+	public static function dismiss_notice( string $outcome ): string {
+		$notices = array(
+			'dismissed' => 'dismissed',
+			'failed'    => 'dismiss_failed',
+			'confirmed' => 'dismiss_confirmed',
+		);
+
+		return $notices[ $outcome ] ?? 'not_found';
 	}
 
 	/**
@@ -322,7 +339,8 @@ class Admin_Actions {
 			// Settings::sanitize() expects lists, not the textareas the form
 			// submits: a string here would be dropped and silently wipe the
 			// stored list.
-			'custom_paths'             => self::posted_lines( 'custom_paths' ),
+			// A comma is a legal path character, so paths split on newlines only.
+			'custom_paths'             => self::posted_lines( 'custom_paths', false ),
 			'redacted_params'          => self::posted_lines( 'redacted_params' ),
 		);
 
@@ -543,7 +561,11 @@ class Admin_Actions {
 			$queued_after = ! $scheduled && false !== wp_next_scheduled( Cron::RUN_SCAN_HOOK );
 		}
 
-		self::redirect( self::scan_notice( $already_queued, $scheduled, $queued_after ) );
+		$notice = self::scan_notice( $already_queued, $scheduled, $queued_after );
+
+		// The queued time travels with the redirect so the progress poll can
+		// recognise this scan finishing even if it never sees it running.
+		self::redirect( $notice, 'scan_not_queued' === $notice ? array() : array( 'queued' => time() ) );
 	}
 
 	/**
@@ -778,25 +800,45 @@ class Admin_Actions {
 
 		$progress = get_option( Scanner::PROGRESS_OPTION, array() );
 
-		if ( ! is_array( $progress ) ) {
-			$progress = array();
-		}
+		// When the scan this screen is waiting for was queued (a Unix time,
+		// 0 when unknown), so a scan that finished before the first poll is
+		// still recognised as finished.
+		$since = isset( $_POST['since'] ) ? absint( wp_unslash( $_POST['since'] ) ) : 0;
 
-		$current = (string) ( $progress['current'] ?? '' );
-		$label   = '' === $current ? '' : Admin::page_label( $current );
-		$total   = (int) ( $progress['total'] ?? 0 );
-		$done    = (int) ( $progress['done'] ?? 0 );
+		wp_send_json_success( self::progress_payload( is_array( $progress ) ? $progress : array(), get_option( Scanner::LAST_SCAN_OPTION, array() ), $since ) );
+	}
 
-		wp_send_json_success(
-			array(
-				'running'      => ! empty( $progress['running'] ),
-				'total'        => $total,
-				'done'         => $done,
-				'current'      => $current,
-				'currentLabel' => $label,
-				'message'      => self::progress_message( $label, $done, $total ),
-				'updated'      => (string) ( $progress['updated'] ?? '' ),
-			)
+	/**
+	 * The scan-progress poll answer. Pure.
+	 *
+	 * A small site's whole scan can start and finish inside one poll
+	 * interval, so "not running" alone cannot tell a scan that has not
+	 * started from one that has already finished. `finishedSince` settles
+	 * it: true when the last scan summary was finished at or after `$since`,
+	 * the moment the scan being waited for was queued.
+	 *
+	 * @param array<string,mixed> $progress Scan-progress option.
+	 * @param mixed               $summary  Last-scan summary option.
+	 * @param int                 $since    Unix time the scan was queued, or 0.
+	 * @return array<string,mixed>
+	 */
+	public static function progress_payload( array $progress, $summary, int $since ): array {
+		$current  = (string) ( $progress['current'] ?? '' );
+		$label    = '' === $current ? '' : Admin::page_label( $current );
+		$total    = (int) ( $progress['total'] ?? 0 );
+		$done     = (int) ( $progress['done'] ?? 0 );
+		$finished = is_array( $summary ) ? (string) ( $summary['finished'] ?? '' ) : '';
+		$ended_at = '' !== $finished ? strtotime( $finished . ' UTC' ) : false;
+
+		return array(
+			'running'       => ! empty( $progress['running'] ),
+			'total'         => $total,
+			'done'          => $done,
+			'current'       => $current,
+			'currentLabel'  => $label,
+			'message'       => self::progress_message( $label, $done, $total ),
+			'updated'       => (string) ( $progress['updated'] ?? '' ),
+			'finishedSince' => $since > 0 && false !== $ended_at && $ended_at >= $since,
 		);
 	}
 
@@ -1003,16 +1045,17 @@ class Admin_Actions {
 	/**
 	 * A textarea posted as one value per line, split into a list.
 	 *
-	 * @param string $field Field name.
+	 * @param string $field        Field name.
+	 * @param bool   $split_commas Whether a comma also separates values.
 	 * @return array<int,string>
 	 */
-	private static function posted_lines( string $field ): array {
+	private static function posted_lines( string $field, bool $split_commas = true ): array {
 		if ( ! isset( $_POST[ $field ] ) ) {
 			return array();
 		}
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- lines() strips control characters; each field's own allowlist (Settings::CUSTOM_PATH_PATTERN, sanitize_key()) is what accepts a value.
-		return self::lines( (string) wp_unslash( $_POST[ $field ] ) );
+		return self::lines( (string) wp_unslash( $_POST[ $field ] ), $split_commas );
 	}
 
 	/**
@@ -1031,11 +1074,14 @@ class Admin_Actions {
 	 * Pure, so the one place a posted path keeps its encoding is testable
 	 * without a request.
 	 *
-	 * @param string $raw Raw textarea value.
+	 * @param string $raw          Raw textarea value.
+	 * @param bool   $split_commas Whether a comma also separates values. Off
+	 *                             for custom paths, where a comma is a legal
+	 *                             path character.
 	 * @return array<int,string>
 	 */
-	public static function lines( string $raw ): array {
-		$lines = preg_split( '/[\r\n,]+/', preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $raw ) ?? $raw );
+	public static function lines( string $raw, bool $split_commas = true ): array {
+		$lines = preg_split( $split_commas ? '/[\r\n,]+/' : '/[\r\n]+/', preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $raw ) ?? $raw );
 
 		if ( ! is_array( $lines ) ) {
 			return array();

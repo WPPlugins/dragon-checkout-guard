@@ -139,8 +139,10 @@ class Export {
 
 			$rows[] = array(
 				'script'                   => self::script_label( $script ),
-				'type'                     => '' === $src ? 'inline' : 'external',
-				'party'                    => 0 === strpos( $attribution, 'external:' ) ? 'third-party' : 'first-party',
+				'type'                     => Attribution::UNPARSED === $attribution ? 'unparsed' : ( '' === $src ? 'inline' : 'external' ),
+				// A src that could not be read names no origin, so it is
+				// never vouched for as the site's own.
+				'party'                    => 0 === strpos( $attribution, 'external:' ) || Attribution::UNPARSED === $attribution ? 'third-party' : 'first-party',
 				'pages'                    => implode( $machine ? ', ' : wp_get_list_item_separator(), $pages ),
 				'source'                   => '' === $attribution || $machine ? $attribution : Attribution::label( $attribution ),
 				'provider'                 => $authorised ? self::text( $script['provider'] ?? '' ) : '',
@@ -330,13 +332,14 @@ class Export {
 	 * The human name for an inventory row's `type`, for the printable
 	 * report. The CSV keeps the raw value, like trigger_label()'s.
 	 *
-	 * @param string $type 'inline' or 'external'.
+	 * @param string $type 'inline', 'external' or 'unparsed'.
 	 * @return string Already-localised plain text; escape it at the echo site.
 	 */
 	public static function type_label( string $type ): string {
 		$labels = array(
 			'inline'   => __( 'Inline', 'dragon-checkout-guard' ),
 			'external' => __( 'External', 'dragon-checkout-guard' ),
+			'unparsed' => __( 'Unreadable URL', 'dragon-checkout-guard' ),
 		);
 
 		return $labels[ $type ] ?? $type;

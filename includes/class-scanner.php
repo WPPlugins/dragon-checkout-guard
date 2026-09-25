@@ -455,10 +455,6 @@ class Scanner {
 		$body = (string) $response['body'];
 
 		if ( Loopback::captured( $response ) ) {
-			// Capture ran server-side, so this response carries the
-			// Cache-Control/Referrer-Policy that request set for itself.
-			// Header observation for a scanned page belongs to the capture
-			// side, which knows what it mutated; never observe here.
 			$counts = self::captured_counts( $key, (string) $response['token'] );
 
 			if ( null !== $counts ) {
@@ -469,21 +465,53 @@ class Scanner {
 					? (int) $counts['distinct']
 					: (int) ( $counts['registry'] ?? 0 ) + (int) ( $counts['html'] ?? 0 );
 
-				return self::result(
+				$result = self::result(
 					'captured',
 					$scripts,
 					(int) ( $counts['new'] ?? 0 ),
 					null,
 					(int) ( $counts['fingerprint_changed'] ?? 0 )
 				);
+
+				// The parser had to fall back to a raw scan of the page.
+				if ( ! empty( $counts['warnings'] ) ) {
+					$result['warnings'] = $counts['warnings'];
+				}
+			} else {
+				// The serving process has not written its counts yet - it
+				// does so at shutdown, which can land after its response
+				// reached us - or the option still holds an earlier scan's
+				// numbers. Re-ingest the body instead of reporting someone
+				// else's totals; upserts are dedup-safe, so this costs
+				// nothing but the parse.
+				$result = self::ingest_result( $key, Server_Capture::ingest_html( $key, $body, Scope::url_for( $key ) ) );
 			}
 
-			// The serving process has not written its counts yet - it does so
-			// at shutdown, which can land after its response reached us - or
-			// the option still holds an earlier scan's numbers. Re-ingest the
-			// body instead of reporting someone else's totals; upserts are
-			// dedup-safe, so this costs nothing but the parse.
-			return self::ingest_result( $key, Server_Capture::ingest_html( $key, $body ) );
+			// This response is full mode's own: it carries the
+			// Cache-Control/Referrer-Policy that request set for itself, and
+			// the serving process could only see the headers PHP set, not
+			// what the web server or a CDN added. The page's headers are
+			// therefore read from a second, untouched request - the response
+			// a shopper's browser gets.
+			$header_error = self::observe_probe_headers( $key, Loopback::fetch( $key, false ) );
+
+			if ( null === $header_error || 'error' === $result['status'] ) {
+				return $result;
+			}
+
+			Events::record(
+				'scan_failed',
+				null,
+				array(
+					'page_key' => $key,
+					'message'  => $header_error,
+				)
+			);
+
+			/** This action is documented in includes/class-server-capture.php */
+			do_action( 'dragoncheckoutguard_scan_failed', $key, $header_error );
+
+			return self::result( 'error', $result['scripts'], $result['new'], $header_error, $result['fingerprint_changed'] );
 		}
 
 		// Neither the capture header nor the body marker came back, so full
@@ -495,7 +523,7 @@ class Scanner {
 		// hooks) left the headers exactly as the site sends them, so they are
 		// safe to observe - and this is the only path that gives a fully
 		// cached site any header baseline at all.
-		$counts = Server_Capture::ingest_html( $key, $body );
+		$counts = Server_Capture::ingest_html( $key, $body, Scope::url_for( $key ) );
 
 		// The two headers full mode writes for itself are adoptable here:
 		// a page whose baseline came only from scans has no row for them,
@@ -530,6 +558,41 @@ class Scanner {
 	}
 
 	/**
+	 * Record a page's monitored headers from an untouched loopback response
+	 * - one fetched without a capture token, so nothing of this plugin's
+	 * set any of its headers.
+	 *
+	 * The HTTP response is the only view that includes what the web server,
+	 * a proxy or a CDN adds, so it is the one source of a scanned page's
+	 * header evidence: a header missing from it is a header the browser did
+	 * not get. The two headers full mode writes for itself are adoptable,
+	 * since a page first baselined while those were held out has no row for
+	 * them yet.
+	 *
+	 * @param string                    $key   Page key.
+	 * @param array<string,mixed>|mixed $probe `Loopback::fetch( $key, false )` result, or a `WP_Error`.
+	 * @return string|null Null once the headers are recorded; otherwise why
+	 *                     this scan has no header evidence for the page.
+	 */
+	public static function observe_probe_headers( string $key, $probe ): ?string {
+		if ( is_wp_error( $probe ) ) {
+			return sprintf(
+				/* translators: %s: why the request failed. */
+				__( 'Response headers could not be read: %s', 'dragon-checkout-guard' ),
+				$probe->get_error_message()
+			);
+		}
+
+		$headers = is_array( $probe ) && isset( $probe['headers'] ) && is_array( $probe['headers'] ) ? $probe['headers'] : array();
+
+		if ( ! Headers::observe( $key, Headers::extract( $headers ), Server_Capture::MUTATED_HEADERS ) ) {
+			return __( 'Response headers could not be recorded.', 'dragon-checkout-guard' );
+		}
+
+		return null;
+	}
+
+	/**
 	 * What a re-ingest of a response body amounts to for this page key.
 	 *
 	 * `Server_Capture::ingest_html()` counts the sightings the store
@@ -542,7 +605,8 @@ class Scanner {
 	 *
 	 * @param string $key    Page key.
 	 * @param array{scripts:int,new:int,fingerprint_changed:int,failed:int} $counts What the ingest recorded.
-	 * @return array<string,mixed> See `result()`.
+	 * @return array<string,mixed> See `result()`, plus the ingest's parser
+	 *                             `warnings` when there are any.
 	 */
 	public static function ingest_result( string $key, array $counts ): array {
 		$scripts             = (int) ( $counts['scripts'] ?? 0 );
@@ -550,7 +614,13 @@ class Scanner {
 		$fingerprint_changed = (int) ( $counts['fingerprint_changed'] ?? 0 );
 
 		if ( (int) ( $counts['failed'] ?? 0 ) < 1 ) {
-			return self::result( 'parsed', $scripts, $new_count, null, $fingerprint_changed );
+			$result = self::result( 'parsed', $scripts, $new_count, null, $fingerprint_changed );
+
+			if ( ! empty( $counts['warnings'] ) ) {
+				$result['warnings'] = $counts['warnings'];
+			}
+
+			return $result;
 		}
 
 		$message = __( 'Some scripts on the page could not be recorded.', 'dragon-checkout-guard' );

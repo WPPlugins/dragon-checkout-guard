@@ -48,6 +48,7 @@
 
 		url.searchParams.delete( 'notice' );
 		url.searchParams.delete( 'count' );
+		url.searchParams.delete( 'queued' );
 
 		return url.toString();
 	}
@@ -60,8 +61,11 @@
 	function fetchProgress() {
 		var body = new FormData();
 
+		var el = progressEl();
+
 		body.append( 'action', 'dragoncheckoutguard_scan_progress' );
 		body.append( 'nonce', settings.nonce );
+		body.append( 'since', ( el && el.getAttribute( 'data-dragoncheckoutguard-since' ) ) || '0' );
 
 		return fetch( settings.ajaxUrl, {
 			method: 'POST',
@@ -102,7 +106,10 @@
 				var data = response.data;
 
 				if ( ! data.running ) {
-					if ( sawRunning ) {
+					// A scan that finished before the first poll, or between
+					// two polls, was never seen running; the server says it
+					// finished after it was queued.
+					if ( sawRunning || data.finishedSince ) {
 						el.textContent = strings.scanFinished || '';
 						window.location.replace( finishedUrl() );
 						return;

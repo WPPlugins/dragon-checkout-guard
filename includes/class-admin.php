@@ -540,10 +540,15 @@ class Admin {
 	 * shown as the code itself. CSV exports keep the codes: they
 	 * are read by machines.
 	 *
-	 * @param string $code Event type as `Events::record()` stored it.
+	 * @param string $code    Event type as `Events::record()` stored it.
+	 * @param mixed  $payload The event's decoded payload, when the caller has it.
 	 * @return string Already-localised plain text; escape it at the echo site.
 	 */
-	public static function event_label( string $code ): string {
+	public static function event_label( string $code, $payload = array() ): string {
+		if ( 'changed' === $code && is_array( $payload ) && 'fingerprint_upgrade' === ( $payload['reason'] ?? '' ) ) {
+			return __( 'Flagged for re-review: inline fingerprints now include the URLs a block names', 'dragon-checkout-guard' );
+		}
+
 		$labels = array(
 			'discovered'                => __( 'Discovered', 'dragon-checkout-guard' ),
 			'authorised'                => __( 'Authorised', 'dragon-checkout-guard' ),
@@ -551,6 +556,7 @@ class Admin {
 			'ignored'                   => __( 'Ignored', 'dragon-checkout-guard' ),
 			'unignored'                 => __( 'Returned to review', 'dragon-checkout-guard' ),
 			'changed'                   => __( 'Content changed', 'dragon-checkout-guard' ),
+			'rekeyed'                   => __( 'Source address rewritten in canonical form', 'dragon-checkout-guard' ),
 			'confirmed'                 => __( 'Confirmed into the inventory', 'dragon-checkout-guard' ),
 			'scan_run'                  => __( 'Page checked', 'dragon-checkout-guard' ),
 			'scan_failed'               => __( 'Check failed', 'dragon-checkout-guard' ),
@@ -742,11 +748,12 @@ class Admin {
 				'success',
 			),
 			'dismiss_failed'         => array( __( 'Nothing was dismissed. The database delete failed; check the site error log and try again.', 'dragon-checkout-guard' ), 'error' ),
+			'dismiss_confirmed'      => array( __( 'That observation was confirmed into the inventory, so it is kept as part of the audit trail and cannot be dismissed.', 'dragon-checkout-guard' ), 'warning' ),
 			'not_found'              => array( __( 'That record no longer exists.', 'dragon-checkout-guard' ), 'error' ),
 			'change_failed'          => array( __( 'The change could not be saved, so nothing was changed. The database write failed; check the site error log and try again.', 'dragon-checkout-guard' ), 'error' ),
 			'baseline_accepted'      => array( __( 'Current response headers accepted as the new baseline.', 'dragon-checkout-guard' ), 'success' ),
 			'baseline_failed'        => array( __( 'The baseline could not be saved. The database update failed; check the site error log and try again.', 'dragon-checkout-guard' ), 'error' ),
-			'baseline_empty'         => array( __( 'No headers have been observed for that page yet. Capture it once first.', 'dragon-checkout-guard' ), 'warning' ),
+			'baseline_empty'         => array( __( 'No headers have been observed for that page yet. Scan it once first.', 'dragon-checkout-guard' ), 'warning' ),
 			'settings_saved'         => array( __( 'Settings saved.', 'dragon-checkout-guard' ), 'success' ),
 			'settings_save_failed'   => array( __( 'The settings could not be saved. Please try again.', 'dragon-checkout-guard' ), 'error' ),
 			'token_rotate_failed'    => array( __( 'Your settings were saved, but a new collector token could not be issued. Tick the box and save again to retry.', 'dragon-checkout-guard' ), 'error' ),
@@ -841,8 +848,12 @@ class Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only notice flag, used to start the progress poll for a scan queued a moment ago.
 		$notice = isset( $_GET['notice'] ) ? sanitize_key( wp_unslash( $_GET['notice'] ) ) : '';
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only; the Unix time the scan being waited for was queued, handed back to the progress poll.
+		$queued_at = isset( $_GET['queued'] ) ? absint( wp_unslash( $_GET['queued'] ) ) : 0;
+
 		$view = array(
 			'just_queued'       => 'scan_scheduled' === $notice,
+			'queued_at'         => $queued_at,
 			'status'            => $status,
 			'search'            => $search,
 			'paged'             => $paged,
@@ -900,20 +911,25 @@ class Admin {
 			)
 		);
 
-		$ids = array();
-		foreach ( $view['rows'] as $index => $row ) {
-			$ids[] = (int) $row['id'];
-
-			// Attached to the view row, not to the stored row: a suggestion
-			// is screen furniture and has no business in the CSV export or
-			// the WP-CLI output.
-			$view['rows'][ $index ]['suggestion'] = Known_Providers::match(
-				isset( $row['src'] ) && null !== $row['src'] ? (string) $row['src'] : null,
-				isset( $row['handle'] ) && null !== $row['handle'] ? (string) $row['handle'] : null
-			);
-		}
+		$ids = array_map(
+			static function ( $row ): int {
+				return (int) $row['id'];
+			},
+			$view['rows']
+		);
 
 		$view['pages_for'] = Script_Store::pages_for( $ids );
+
+		foreach ( $view['rows'] as $index => $row ) {
+			// Attached to the view row, not to the stored row: a suggestion
+			// is screen furniture and has no business in the CSV export or
+			// the WP-CLI output. The row's sources decide whether its handle
+			// is WordPress's or only the page's.
+			$view['rows'][ $index ]['suggestion'] = Known_Providers::match_row(
+				$row,
+				$view['pages_for'][ (int) $row['id'] ] ?? array()
+			);
+		}
 
 		foreach ( $ids as $id ) {
 			$view['events'][ $id ] = Events::query(

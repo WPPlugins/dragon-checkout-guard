@@ -75,7 +75,8 @@ $dragoncheckoutguard_filter_counts = array(
 	</div>
 	<div class="dragon-card dragoncheckoutguard-stat">
 		<span class="dragoncheckoutguard-stat-label"><?php esc_html_e( 'Changed since authorised', 'dragon-checkout-guard' ); ?></span>
-		<span class="dragoncheckoutguard-stat-value"><?php echo esc_html( number_format_i18n( (int) $dragoncheckoutguard_counts['changed'] ) ); ?></span>
+		<?php // Authorised rows only: a new or ignored row with the changed flag was never authorised. ?>
+		<span class="dragoncheckoutguard-stat-value"><?php echo esc_html( number_format_i18n( (int) ( $dragoncheckoutguard_counts['changed_authorised'] ?? 0 ) ) ); ?></span>
 	</div>
 	<div class="dragon-card dragoncheckoutguard-stat">
 		<span class="dragoncheckoutguard-stat-label"><?php esc_html_e( 'Runtime-only, unconfirmed', 'dragon-checkout-guard' ); ?></span>
@@ -113,6 +114,7 @@ $dragoncheckoutguard_filter_counts = array(
 	<span
 		class="dragoncheckoutguard-progress"
 		data-dragoncheckoutguard-progress="<?php echo ( $dragoncheckoutguard_view['progress']['running'] || $dragoncheckoutguard_view['just_queued'] ) ? '1' : '0'; ?>"
+		data-dragoncheckoutguard-since="<?php echo esc_attr( (string) (int) ( $dragoncheckoutguard_view['queued_at'] ?? 0 ) ); ?>"
 		aria-live="polite"
 	>
 		<?php

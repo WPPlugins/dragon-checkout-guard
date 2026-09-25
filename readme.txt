@@ -4,7 +4,7 @@ Tags: pci dss, woocommerce, card skimming, checkout security, payment page
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.0.6
+Stable tag: 1.0.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,7 +32,10 @@ Guard is the record of what runs on that page.
 It records, on your own WooCommerce checkout, order-pay, add-payment-method and
 (optionally) cart pages:
 
-* an inventory of every script, external and inline, with who added it,
+* an inventory of the scripts the page loads through `<script>` elements
+  (external and inline), module preloads and import maps, with who added
+  each one (event-handler attributes such as `onclick` and the documents in
+  `<iframe srcdoc>` are not inventoried),
 * an authorisation entry per script: owner, business purpose, justification,
   provider and integrity method,
 * a content hash per script, rechecked weekly, so a change is flagged,
@@ -44,11 +47,11 @@ and no pageview cap.
 
 = What it does =
 
-* **Script inventory** - Every `<script>` src and inline block seen on your payment pages, discovered from the rendered HTML and, optionally, from a real shopper's browser. Inline blocks printed by WordPress are identified by handle and position, so a change to one is recorded as drift on the same row rather than appearing as a new script every time.
+* **Script inventory** - Every `<script>` src and inline block seen on your payment pages, discovered from the rendered HTML (read with PHP's HTML5 parser on PHP 8.4+, the way a browser reads it) and, optionally, from a real shopper's browser. Inline blocks printed by WordPress are identified by handle and position, so a change to one is recorded as drift on the same row rather than appearing as a new script every time. A change counts when it alters the block's code, the host of a URL it names, the rest of that URL, a relative `.js`/`.mjs` path, a string containing HTML markup or `//`, or a template literal; numbers, long token-like values (nonces, order keys, hashes) and other string values such as tracking ids and labels are ignored, so a rotating nonce never registers as drift.
 * **Authorisation workflow** - Record a justification, owner, business purpose, provider and integrity method (Subresource Integrity, hash monitored by this plugin, vendor-managed, or not feasible with a justification) for every script that belongs on your payment pages.
 * **Weekly tamper check** - A weekly WP-Cron scan, plus Scan now and WP-CLI. Every pending script is rehashed on each run, and a change that could not be written is reported as a failed scan rather than a clean one.
-* **Response-header baseline** - Captures the security-relevant response headers (Content-Security-Policy, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-Policy, the Cross-Origin trio, X-Content-Type-Options, Cache-Control and the CSP reporting headers) your payment pages send, and flags drift from the accepted baseline.
-* **Recognised payment providers** - A known-provider list fills in the provider, purpose and a suggested justification for the common gateways, and flags tag managers, analytics and chat widgets with a reviewer note.
+* **Response-header baseline** - Captures the security-relevant response headers (Content-Security-Policy, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-Policy, the Cross-Origin trio, X-Content-Type-Options, Cache-Control and the CSP reporting headers) exactly as a shopper's browser receives them - read from each scan's own ordinary request, so headers your web server or CDN adds are included - and flags drift from the accepted baseline, including a header that stops being sent. A page a scan cannot reach (Order Pay, or a checkout that redirects an empty cart) is baselined from shoppers' own pageviews, which see only the headers WordPress itself sets.
+* **Recognised payment providers** - A known-provider list fills in the provider, purpose and a suggested justification for the common gateways, and flags tag managers, analytics and chat widgets with a reviewer note. A script is recognised by where it is served from, or by the handle WordPress registered it under; an element id or name that only appears in the page itself is never trusted to name a provider.
 * **Assessment guide** - A three-question self-check that maps how your site takes payment to the FAQ 1588 route your answers point at, and to the records that route asks for. Your answers appear in the printable report as "Assessment context".
 * **Exports for an assessor** - Inventory CSV, 11.6.1 check-record CSV and a printable "Payment page script integrity record", plus the same data from WP-CLI.
 * **Site Health tests** - Whether the weekly check has run, whether any script is unauthorised, and whether any header baseline is outstanding.
@@ -165,8 +168,11 @@ stays cheap on a live store: see the next answer.
 
 * **Passive capture interval.** A real shopper's pageview is sampled at most
   once per page per interval (a setting, in minutes, default 10), and that
-  sampling reads the script registry rather than buffering the page. Scans and
-  **Open & capture** always run, and those do buffer the response.
+  sampling reads the script registry rather than buffering the page. A
+  pageview that shows the admin bar is not sampled. Scans and
+  **Open & capture** always run, and those do buffer the response; an
+  **Open & capture** leaves the admin bar's own scripts out, since no shopper
+  is sent them.
 * **Response capture cap.** A buffered response (a scan or an **Open & capture**,
   never a passive pageview) is copied up to 5 MB
   (`Server_Capture::MAX_BUFFER_BYTES`); a larger page is passed through
@@ -213,6 +219,14 @@ pull further scripts onto a payment page, a chat widget is third-party code on a
 page you are attesting for, and session recording on a payment page records
 keystrokes unless it is masked or excluded. Anything unrecognised is listed
 plainly for you to justify or remove.
+
+A script is recognised by the host it is served from, by the plugin folder
+directly under your site's plugins directory that it is served from, or by the
+handle WordPress itself registered it under, as
+recorded by the plugin's server-side capture. A handle that only appears in the
+page's markup (an element id such as `stripe-js-extra`, or an importmap name)
+or in a shopper's browser is never used, since anything injected into the page
+could claim one.
 
 = Does a page cache affect this? =
 
@@ -278,6 +292,14 @@ you want everything removed instead.
 The WordPress.org listing icon is drawn with glyphs from Lucide (https://lucide.dev), ISC License. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (https://feathericons.com, MIT License). All other copyright (c) for Lucide are held by Lucide Contributors 2022. The plugin itself does not include these icons.
 
 == Changelog ==
+
+= 1.0.7 =
+* Security: script addresses are read the way browsers read them, so a disguised address can no longer be filed under an approved script.
+* Security: on PHP 8.4 and later, pages are read as a browser reads them, so scripts hidden with markup tricks are recorded. Older PHP versions use a fallback that records extra entries rather than miss any.
+* Inline script checks now notice a changed address or template inside the script.
+* Recognised-provider suggestions need a script WordPress itself registered, from a real plugin folder on your own site.
+* Response headers are read from what your server actually sends.
+* After updating: approved inline scripts that name an address will show one change to review, and a few scripts may appear once as new rows. Headers your server adds may show once as added.
 
 = 1.0.6 =
 * Every screen, email and alert is now translatable, so community translations from translate.wordpress.org cover the whole plugin. Counts use proper plural forms, and numbers and dates follow your site's language.
@@ -368,7 +390,8 @@ Dragon Checkout Guard records, in your own WordPress database:
   of every script seen on an in-scope page, its content hash, and who authorised
   or revoked it and when.
 * **Response headers.** The security-relevant header values your payment pages
-  send, and a diff whenever they change.
+  are served with, as each scan's own request receives them, and a diff
+  whenever they change.
 * **Scan and authorisation events.** A forensic log of discoveries, scans and
   authorisation actions, each attributed to the WordPress user who performed it,
   never to a site visitor.
@@ -396,6 +419,9 @@ tab first if you want it removed instead.
 For more information, visit [Dragon Core](https://dragoncore.ltd/).
 
 == Upgrade Notice ==
+
+= 1.0.7 =
+Security hardening: the script inventory now matches what browsers actually load.
 
 = 1.0.6 =
 Translation-ready throughout.

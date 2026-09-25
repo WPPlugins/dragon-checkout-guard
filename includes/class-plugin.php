@@ -37,10 +37,10 @@ class Plugin {
 	 * auto-armed. `Cron` registers this plugin's three cron
 	 * callbacks (weekly scan, on-demand scan, daily maintenance) - the
 	 * hooks themselves are scheduled by `Installer` on activation.
-	 * `Installer::maybe_upgrade` runs admin-side only: it is a schema
-	 * catch-up for sites updated (not re-activated) into a newer schema,
-	 * and there is nothing to gain from paying for it on a front-end
-	 * pageview.
+	 * `Installer::maybe_upgrade` runs on `admin_init`, and from
+	 * `Installer::ensure_runtime` on `init` for a site whose schema version
+	 * is not current - a network-activated subsite has none until then. On
+	 * a current site that is one cached `get_option()`.
 	 *
 	 * `Site_Health` registers unconditionally rather than admin-side only:
 	 * the test list is assembled wherever `site_status_tests` is applied,
@@ -51,6 +51,7 @@ class Plugin {
 	private function init_components(): void {
 		Collector::init_hooks();
 		Cron::init_hooks();
+		add_action( 'init', array( __NAMESPACE__ . '\Installer', 'ensure_runtime' ) );
 		$this->init_activity_log_bridge();
 		add_filter( 'site_status_tests', array( __NAMESPACE__ . '\Site_Health', 'register' ) );
 

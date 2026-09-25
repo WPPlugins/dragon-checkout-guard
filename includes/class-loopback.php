@@ -31,15 +31,21 @@ class Loopback {
 	const TIMEOUT = 10;
 
 	/**
-	 * Fetch a page key's own URL with a capture token attached.
+	 * Fetch a page key's own URL, with a capture token attached unless
+	 * `$with_token` is false.
 	 *
-	 * @param string $page_key Page key (see `Scope::page_keys()`).
+	 * Without a token the request is an ordinary logged-out pageview: the
+	 * site answers it exactly as it answers a shopper, which is what a
+	 * header observation needs. Its `token` is ''.
+	 *
+	 * @param string $page_key   Page key (see `Scope::page_keys()`).
+	 * @param bool   $with_token Whether to ask for a full capture.
 	 * @return array{body:string,headers:array<string,mixed>,status:int,token:string}|\WP_Error
 	 *         `WP_Error` for an unusable response: no URL, an off-site URL, a
 	 *         redirect, a non-200 status, or a body at the
 	 *         `Server_Capture::MAX_BUFFER_BYTES` ceiling (`too_large`).
 	 */
-	public static function fetch( string $page_key ) {
+	public static function fetch( string $page_key, bool $with_token = true ) {
 		$url = Scope::url_for( $page_key );
 
 		if ( null === $url || '' === $url ) {
@@ -58,8 +64,8 @@ class Loopback {
 			);
 		}
 
-		$token       = Capture_Token::mint( 'loopback', $page_key );
-		$request_url = add_query_arg( Capture_Token::REQUEST_PARAM, $token, $url );
+		$token       = $with_token ? Capture_Token::mint( 'loopback', $page_key ) : '';
+		$request_url = $with_token ? add_query_arg( Capture_Token::REQUEST_PARAM, $token, $url ) : $url;
 
 		$response = wp_safe_remote_get(
 			$request_url,

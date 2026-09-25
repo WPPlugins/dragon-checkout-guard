@@ -2,14 +2,14 @@
 # This file is distributed under the GPL v2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Dragon Checkout Guard 1.0.6\n"
+"Project-Id-Version: Dragon Checkout Guard 1.0.7\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/dragon-checkout-guard\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-09-24T17:37:54+00:00\n"
+"POT-Creation-Date: 2026-09-25T02:32:42+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.11.0\n"
 "X-Domain: dragon-checkout-guard\n"
@@ -18,7 +18,7 @@ msgstr ""
 #: dragon-checkout-guard.php
 #: admin/views/page.php:15
 #: includes/class-admin.php:85
-#: includes/class-plugin.php:104
+#: includes/class-plugin.php:105
 msgid "Dragon Checkout Guard"
 msgstr ""
 
@@ -44,7 +44,7 @@ msgstr ""
 
 #: admin/views/authorise-fields.php:25
 #: admin/views/inventory-row.php:299
-#: includes/class-export.php:286
+#: includes/class-export.php:288
 msgid "Justification"
 msgstr ""
 
@@ -54,30 +54,30 @@ msgstr ""
 
 #: admin/views/authorise-fields.php:40
 #: admin/views/inventory-row.php:300
-#: includes/class-export.php:284
+#: includes/class-export.php:286
 msgid "Owner"
 msgstr ""
 
 #: admin/views/authorise-fields.php:50
 #: admin/views/inventory-row.php:302
-#: includes/class-export.php:283
+#: includes/class-export.php:285
 msgid "Provider"
 msgstr ""
 
 #: admin/views/authorise-fields.php:61
-#: includes/class-export.php:291
+#: includes/class-export.php:293
 msgid "Integrity method"
 msgstr ""
 
 #: admin/views/authorise-fields.php:73
 #: admin/views/inventory-row.php:303
-#: includes/class-export.php:294
+#: includes/class-export.php:296
 msgid "Review due"
 msgstr ""
 
 #: admin/views/authorise-fields.php:84
 #: admin/views/inventory-row.php:301
-#: includes/class-export.php:285
+#: includes/class-export.php:287
 msgid "Business purpose"
 msgstr ""
 
@@ -86,7 +86,7 @@ msgid "Nothing captured yet"
 msgstr ""
 
 #: admin/views/first-run.php:25
-msgid "Open your checkout once, or run a scan, and every script the page loads is recorded here for you to authorise. Cross-origin gateway iframes (a hosted payment form on the provider's own domain) are outside this plugin's reach and are not inventoried."
+msgid "Open your checkout once, or run a scan, and every script element the page loads (external, inline, module preloads and import maps) is recorded here for you to authorise. Event-handler attributes and iframe srcdoc documents are not inventoried. Cross-origin gateway iframes (a hosted payment form on the provider's own domain) are outside this plugin's reach and are not inventoried."
 msgstr ""
 
 #: admin/views/first-run.php:34
@@ -94,7 +94,7 @@ msgid "Open &amp; capture checkout"
 msgstr ""
 
 #: admin/views/first-run.php:41
-#: admin/views/inventory.php:110
+#: admin/views/inventory.php:111
 msgid "Scan now"
 msgstr ""
 
@@ -103,8 +103,8 @@ msgid "No in-scope page has a URL to open yet. Activate WooCommerce, or add a cu
 msgstr ""
 
 #: admin/views/first-run.php:53
-#: admin/views/inventory.php:120
-#: includes/class-admin-actions.php:840
+#: admin/views/inventory.php:122
+#: includes/class-admin-actions.php:882
 #: includes/class-admin.php:135
 msgid "Scanning…"
 msgstr ""
@@ -129,7 +129,7 @@ msgid "No pages are in scope, so no headers are being baselined."
 msgstr ""
 
 #: admin/views/headers.php:50
-msgid "No headers observed yet - capture this page once and its headers are baselined automatically."
+msgid "No headers observed yet - scan this page once and its headers are baselined automatically. A page a scan cannot reach (such as Order Pay) is baselined from the first logged-out shopper visit instead."
 msgstr ""
 
 #: admin/views/headers.php:56
@@ -151,9 +151,9 @@ msgid "State"
 msgstr ""
 
 #: admin/views/headers.php:60
-#: admin/views/inventory.php:229
+#: admin/views/inventory.php:231
 #: admin/views/report.php:421
-#: includes/class-export.php:296
+#: includes/class-export.php:298
 msgid "Last seen"
 msgstr ""
 
@@ -183,7 +183,7 @@ msgid "Select script"
 msgstr ""
 
 #: admin/views/inventory-row.php:91
-#: admin/views/inventory.php:240
+#: admin/views/inventory.php:242
 msgid "inline"
 msgstr ""
 
@@ -317,7 +317,7 @@ msgstr ""
 #: admin/views/inventory.php:29
 #: admin/views/report.php:215
 #: includes/class-admin.php:317
-#: includes/class-admin.php:549
+#: includes/class-admin.php:554
 msgid "Authorised"
 msgstr ""
 
@@ -327,7 +327,7 @@ msgstr ""
 
 #: admin/views/inventory.php:31
 #: includes/class-admin.php:318
-#: includes/class-admin.php:551
+#: includes/class-admin.php:556
 msgid "Ignored"
 msgstr ""
 
@@ -344,20 +344,20 @@ msgid "Unauthorised"
 msgstr ""
 
 #: admin/views/inventory.php:77
-#: includes/class-export.php:288
+#: includes/class-export.php:290
 msgid "Changed since authorised"
 msgstr ""
 
-#: admin/views/inventory.php:81
+#: admin/views/inventory.php:82
 msgid "Runtime-only, unconfirmed"
 msgstr ""
 
-#: admin/views/inventory.php:85
+#: admin/views/inventory.php:86
 #: admin/views/pages.php:67
 msgid "Last capture"
 msgstr ""
 
-#: admin/views/inventory.php:89
+#: admin/views/inventory.php:90
 #: admin/views/pages.php:69
 #: includes/class-admin.php:465
 #: includes/class-admin.php:471
@@ -365,162 +365,162 @@ msgid "Never"
 msgstr ""
 
 #. translators: 1: how long ago the last capture ran, 2: the payment page it captured.
-#: admin/views/inventory.php:94
+#: admin/views/inventory.php:95
 msgctxt "last capture: time ago and page"
 msgid "%1$s · %2$s"
 msgstr ""
 
 #. translators: %s: human-readable time difference, e.g. "2 hours ago".
-#: admin/views/inventory.php:124
+#: admin/views/inventory.php:126
 msgid "Last scan %s"
 msgstr ""
 
-#: admin/views/inventory.php:158
+#: admin/views/inventory.php:160
 msgid "Export inventory (CSV)"
 msgstr ""
 
-#: admin/views/inventory.php:161
+#: admin/views/inventory.php:163
 msgid "Evidence record (CSV)"
 msgstr ""
 
-#: admin/views/inventory.php:164
+#: admin/views/inventory.php:166
 msgid "Print evidence report"
 msgstr ""
 
-#: admin/views/inventory.php:172
+#: admin/views/inventory.php:174
 msgid "Search scripts"
 msgstr ""
 
-#: admin/views/inventory.php:173
+#: admin/views/inventory.php:175
 msgid "Search src, handle, source"
 msgstr ""
 
-#: admin/views/inventory.php:174
+#: admin/views/inventory.php:176
 msgid "Search"
 msgstr ""
 
-#: admin/views/inventory.php:184
+#: admin/views/inventory.php:186
 msgid "The last scan did not cover every page"
 msgstr ""
 
-#: admin/views/inventory.php:202
+#: admin/views/inventory.php:204
 msgid "Runtime observations, not inventory"
 msgstr ""
 
-#: admin/views/inventory.php:204
+#: admin/views/inventory.php:206
 msgid "These scripts were reported by the browser collector and have not been seen by server-side capture. Unconfirmed runtime observations are not part of the inventory and are never integrity-checked. Confirm one to promote it, or dismiss it."
 msgstr ""
 
-#: admin/views/inventory.php:210
+#: admin/views/inventory.php:212
 msgid "No unconfirmed runtime observations."
 msgstr ""
 
-#: admin/views/inventory.php:218
+#: admin/views/inventory.php:220
 msgid "Dismiss all unconfirmed"
 msgstr ""
 
-#: admin/views/inventory.php:225
-#: admin/views/inventory.php:320
-#: includes/class-export.php:278
+#: admin/views/inventory.php:227
+#: admin/views/inventory.php:322
+#: includes/class-export.php:280
 msgid "Script"
 msgstr ""
 
-#: admin/views/inventory.php:226
+#: admin/views/inventory.php:228
 msgid "Page"
 msgstr ""
 
-#: admin/views/inventory.php:227
+#: admin/views/inventory.php:229
 msgid "Loaded"
 msgstr ""
 
-#: admin/views/inventory.php:228
+#: admin/views/inventory.php:230
 msgid "Reports"
 msgstr ""
 
-#: admin/views/inventory.php:230
-#: admin/views/inventory.php:327
+#: admin/views/inventory.php:232
+#: admin/views/inventory.php:329
 msgid "Actions"
 msgstr ""
 
-#: admin/views/inventory.php:250
+#: admin/views/inventory.php:252
 msgid "appeared at runtime"
 msgstr ""
 
-#: admin/views/inventory.php:252
+#: admin/views/inventory.php:254
 msgid "in page markup"
 msgstr ""
 
-#: admin/views/inventory.php:264
+#: admin/views/inventory.php:266
 msgid "Confirm"
 msgstr ""
 
-#: admin/views/inventory.php:270
+#: admin/views/inventory.php:272
 msgid "Dismiss"
 msgstr ""
 
-#: admin/views/inventory.php:294
+#: admin/views/inventory.php:296
 msgid "Authorise checked scripts"
 msgstr ""
 
-#: admin/views/inventory.php:302
+#: admin/views/inventory.php:304
 msgid "Authorise checked"
 msgstr ""
 
-#: admin/views/inventory.php:310
+#: admin/views/inventory.php:312
 msgid "No scripts match this filter."
 msgstr ""
 
-#: admin/views/inventory.php:317
+#: admin/views/inventory.php:319
 msgid "Select all"
 msgstr ""
 
-#: admin/views/inventory.php:321
-#: includes/class-export.php:282
+#: admin/views/inventory.php:323
+#: includes/class-export.php:284
 msgid "Source"
 msgstr ""
 
-#: admin/views/inventory.php:322
+#: admin/views/inventory.php:324
 #: includes/class-admin.php:154
-#: includes/class-export.php:281
+#: includes/class-export.php:283
 msgid "Pages"
 msgstr ""
 
-#: admin/views/inventory.php:323
+#: admin/views/inventory.php:325
 msgid "Seen by"
 msgstr ""
 
-#: admin/views/inventory.php:324
+#: admin/views/inventory.php:326
 #: admin/views/report.php:216
 msgid "Integrity"
 msgstr ""
 
-#: admin/views/inventory.php:325
-#: includes/class-export.php:287
+#: admin/views/inventory.php:327
+#: includes/class-export.php:289
 msgid "Status"
 msgstr ""
 
-#: admin/views/inventory.php:326
+#: admin/views/inventory.php:328
 #: admin/views/report.php:218
 msgid "Seen"
 msgstr ""
 
 #. translators: %s: number of items.
-#: admin/views/inventory.php:349
+#: admin/views/inventory.php:351
 msgid "%s item"
 msgid_plural "%s items"
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/views/inventory.php:368
+#: admin/views/inventory.php:370
 msgid "Previous"
 msgstr ""
 
 #. translators: 1: current page number, 2: total pages.
-#: admin/views/inventory.php:374
+#: admin/views/inventory.php:376
 msgid "Page %1$s of %2$s"
 msgstr ""
 
-#: admin/views/inventory.php:394
+#: admin/views/inventory.php:396
 msgid "Next"
 msgstr ""
 
@@ -825,7 +825,7 @@ msgid "Cart"
 msgstr ""
 
 #: admin/views/settings.php:48
-#: includes/class-admin.php:684
+#: includes/class-admin.php:690
 msgid "Custom payment-page paths"
 msgstr ""
 
@@ -890,7 +890,7 @@ msgid "Applies to discovery, scan and collector events only. Authorisations, rev
 msgstr ""
 
 #: admin/views/settings.php:122
-#: includes/class-admin.php:687
+#: includes/class-admin.php:693
 msgid "Redacted query parameters"
 msgstr ""
 
@@ -958,36 +958,36 @@ msgstr ""
 msgid "Checkout script collector ingestion circuit breaker tripped"
 msgstr ""
 
-#: includes/class-admin-actions.php:655
+#: includes/class-admin-actions.php:677
 msgid "The export could not be generated."
 msgstr ""
 
 #. translators: %d: WordPress user id.
-#: includes/class-admin-actions.php:763
+#: includes/class-admin-actions.php:785
 msgid "user #%d"
 msgstr ""
 
-#: includes/class-admin-actions.php:776
+#: includes/class-admin-actions.php:798
 #: includes/class-review-prompt.php:147
 msgid "Permission denied."
 msgstr ""
 
 #. translators: 1: name of the page being scanned, e.g. "Checkout", 2: pages finished, 3: pages in the scan.
-#: includes/class-admin-actions.php:816
+#: includes/class-admin-actions.php:858
 msgid "Scanning %1$s… (%2$s of %3$s)"
 msgstr ""
 
 #. translators: 1: pages finished, 2: pages in the scan.
-#: includes/class-admin-actions.php:826
+#: includes/class-admin-actions.php:868
 msgid "Scanning… (%1$s of %2$s)"
 msgstr ""
 
 #. translators: %s: name of the page being scanned, e.g. "Checkout".
-#: includes/class-admin-actions.php:835
+#: includes/class-admin-actions.php:877
 msgid "Scanning %s…"
 msgstr ""
 
-#: includes/class-admin-actions.php:852
+#: includes/class-admin-actions.php:894
 msgid "You do not have permission to do that."
 msgstr ""
 
@@ -1125,256 +1125,272 @@ msgstr ""
 msgid "%s ago"
 msgstr ""
 
-#: includes/class-admin.php:548
-msgid "Discovered"
-msgstr ""
-
-#: includes/class-admin.php:550
-msgid "Authorisation revoked"
-msgstr ""
-
-#: includes/class-admin.php:552
-msgid "Returned to review"
+#: includes/class-admin.php:549
+msgid "Flagged for re-review: inline fingerprints now include the URLs a block names"
 msgstr ""
 
 #: includes/class-admin.php:553
-msgid "Content changed"
-msgstr ""
-
-#: includes/class-admin.php:554
-msgid "Confirmed into the inventory"
+msgid "Discovered"
 msgstr ""
 
 #: includes/class-admin.php:555
-msgid "Page checked"
-msgstr ""
-
-#: includes/class-admin.php:556
-msgid "Check failed"
+msgid "Authorisation revoked"
 msgstr ""
 
 #: includes/class-admin.php:557
-msgid "Check record written"
+msgid "Returned to review"
 msgstr ""
 
 #: includes/class-admin.php:558
-msgid "Header baseline recorded"
+msgid "Content changed"
 msgstr ""
 
 #: includes/class-admin.php:559
-msgid "Headers changed"
+msgid "Source address rewritten in canonical form"
 msgstr ""
 
 #: includes/class-admin.php:560
-msgid "New header baseline accepted"
+msgid "Confirmed into the inventory"
 msgstr ""
 
 #: includes/class-admin.php:561
-msgid "Browser collector paused"
+msgid "Page checked"
 msgstr ""
 
 #: includes/class-admin.php:562
-msgid "Settings changed"
+msgid "Check failed"
 msgstr ""
 
 #: includes/class-admin.php:563
-msgid "Browser observations cleared"
+msgid "Check record written"
 msgstr ""
 
 #: includes/class-admin.php:564
+msgid "Header baseline recorded"
+msgstr ""
+
+#: includes/class-admin.php:565
+msgid "Headers changed"
+msgstr ""
+
+#: includes/class-admin.php:566
+msgid "New header baseline accepted"
+msgstr ""
+
+#: includes/class-admin.php:567
+msgid "Browser collector paused"
+msgstr ""
+
+#: includes/class-admin.php:568
+msgid "Settings changed"
+msgstr ""
+
+#: includes/class-admin.php:569
+msgid "Browser observations cleared"
+msgstr ""
+
+#: includes/class-admin.php:570
 msgid "Browser observations could not be cleared"
 msgstr ""
 
-#: includes/class-admin.php:685
+#: includes/class-admin.php:691
 msgid "Passive capture interval"
 msgstr ""
 
-#: includes/class-admin.php:686
+#: includes/class-admin.php:692
 msgid "Event retention"
 msgstr ""
 
 #. translators: %s: number of scripts authorised.
-#: includes/class-admin.php:707
-#: includes/class-admin.php:719
+#: includes/class-admin.php:713
+#: includes/class-admin.php:725
 msgid "%s script authorised."
 msgid_plural "%s scripts authorised."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-admin.php:712
+#: includes/class-admin.php:718
 msgid "Add a justification of at least 5 characters - it is the evidence a reviewer reads."
 msgstr ""
 
-#: includes/class-admin.php:713
+#: includes/class-admin.php:719
 msgid "Choose an integrity method."
 msgstr ""
 
 #. translators: %s: number of scripts whose authorisation could not be saved.
-#: includes/class-admin.php:723
+#: includes/class-admin.php:729
 msgid "%s could not be saved and was left unchanged."
 msgid_plural "%s could not be saved and were left unchanged."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-admin.php:728
+#: includes/class-admin.php:734
 msgid "No scripts were selected."
 msgstr ""
 
-#: includes/class-admin.php:729
+#: includes/class-admin.php:735
 msgid "Authorisation revoked. The script is back in New."
 msgstr ""
 
-#: includes/class-admin.php:730
+#: includes/class-admin.php:736
 msgid "Script ignored. It stays in the record but is out of the review queue."
 msgstr ""
 
-#: includes/class-admin.php:731
+#: includes/class-admin.php:737
 msgid "Script returned to New."
 msgstr ""
 
-#: includes/class-admin.php:732
+#: includes/class-admin.php:738
 msgid "Observation confirmed into the inventory."
 msgstr ""
 
-#: includes/class-admin.php:733
+#: includes/class-admin.php:739
 msgid "Inline scripts are confirmed from server capture, not from a browser report. Use Open & capture on the page it was seen on."
 msgstr ""
 
-#: includes/class-admin.php:734
+#: includes/class-admin.php:740
 msgid "The observation was not confirmed. The database write failed; check the site error log and try again."
 msgstr ""
 
-#: includes/class-admin.php:735
+#: includes/class-admin.php:741
 msgid "Observation dismissed."
 msgstr ""
 
 #. translators: %s: number of runtime observations dismissed.
-#: includes/class-admin.php:739
+#: includes/class-admin.php:745
 msgid "%s runtime observation dismissed."
 msgid_plural "%s runtime observations dismissed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-admin.php:744
+#: includes/class-admin.php:750
 msgid "Nothing was dismissed. The database delete failed; check the site error log and try again."
 msgstr ""
 
-#: includes/class-admin.php:745
-msgid "That record no longer exists."
-msgstr ""
-
-#: includes/class-admin.php:746
-msgid "The change could not be saved, so nothing was changed. The database write failed; check the site error log and try again."
-msgstr ""
-
-#: includes/class-admin.php:747
-msgid "Current response headers accepted as the new baseline."
-msgstr ""
-
-#: includes/class-admin.php:748
-msgid "The baseline could not be saved. The database update failed; check the site error log and try again."
-msgstr ""
-
-#: includes/class-admin.php:749
-msgid "No headers have been observed for that page yet. Capture it once first."
-msgstr ""
-
-#: includes/class-admin.php:750
-msgid "Settings saved."
-msgstr ""
-
 #: includes/class-admin.php:751
-msgid "The settings could not be saved. Please try again."
+msgid "That observation was confirmed into the inventory, so it is kept as part of the audit trail and cannot be dismissed."
 msgstr ""
 
 #: includes/class-admin.php:752
-msgid "Your settings were saved, but a new collector token could not be issued. Tick the box and save again to retry."
+msgid "That record no longer exists."
+msgstr ""
+
+#: includes/class-admin.php:753
+msgid "The change could not be saved, so nothing was changed. The database write failed; check the site error log and try again."
+msgstr ""
+
+#: includes/class-admin.php:754
+msgid "Current response headers accepted as the new baseline."
+msgstr ""
+
+#: includes/class-admin.php:755
+msgid "The baseline could not be saved. The database update failed; check the site error log and try again."
+msgstr ""
+
+#: includes/class-admin.php:756
+msgid "No headers have been observed for that page yet. Scan it once first."
+msgstr ""
+
+#: includes/class-admin.php:757
+msgid "Settings saved."
+msgstr ""
+
+#: includes/class-admin.php:758
+msgid "The settings could not be saved. Please try again."
 msgstr ""
 
 #: includes/class-admin.php:759
+msgid "Your settings were saved, but a new collector token could not be issued. Tick the box and save again to retry."
+msgstr ""
+
+#: includes/class-admin.php:766
 msgid "Settings saved. Some values were adjusted."
 msgstr ""
 
 #. translators: %s: comma-separated list of settings field names.
-#: includes/class-admin.php:762
+#: includes/class-admin.php:769
 msgid "Settings saved. Some values were adjusted: %s."
 msgstr ""
 
-#: includes/class-admin.php:767
+#: includes/class-admin.php:774
 msgid "That review date is not a valid date. Use the date picker or leave it blank for 12 months from today. Nothing was authorised."
 msgstr ""
 
-#: includes/class-admin.php:770
+#: includes/class-admin.php:777
 msgid "Settings saved and a new collector token issued. Clear any full-page cache so visitors get the new token."
 msgstr ""
 
 #. translators: %s: comma-separated list of settings field names.
-#: includes/class-admin.php:773
+#: includes/class-admin.php:780
 msgid "Settings saved and a new collector token issued. Clear any full-page cache so visitors get the new token. Some values were adjusted: %s."
 msgstr ""
 
-#: includes/class-admin.php:778
+#: includes/class-admin.php:785
 msgid "Scan queued. Progress appears below as each page is checked."
 msgstr ""
 
-#: includes/class-admin.php:779
+#: includes/class-admin.php:786
 msgid "A scan is already queued or running."
 msgstr ""
 
-#: includes/class-admin.php:780
+#: includes/class-admin.php:787
 msgid "The scan could not be queued. Check that WP-Cron is working on this site."
 msgstr ""
 
-#: includes/class-admin.php:781
+#: includes/class-admin.php:788
 msgid "That page has no fixed URL to open - Order Pay needs a real order, and WooCommerce pages need WooCommerce active."
 msgstr ""
 
-#: includes/class-admin.php:782
+#: includes/class-admin.php:789
 msgid "That page is not in scope."
 msgstr ""
 
-#: includes/class-admin.php:783
+#: includes/class-admin.php:790
 msgid "Answers saved. The route below is guidance only, and it now travels with the evidence report."
 msgstr ""
 
-#: includes/class-admin.php:784
+#: includes/class-admin.php:791
 msgid "Your answers could not be saved, so nothing was changed. Try again, and check the database is writable if it keeps failing."
 msgstr ""
 
-#: includes/class-admin.php:803
+#: includes/class-admin.php:810
 msgid "Settings were not saved: one of the values could not be accepted. Correct it and save again."
 msgstr ""
 
 #. translators: %s: comma-separated list of settings field names.
-#: includes/class-admin.php:809
+#: includes/class-admin.php:816
 msgid "Settings were not saved: %s could not be accepted. A path must belong to this site and contain no spaces. Correct it and save again."
 msgstr ""
 
 #. translators: 1: comma-separated list of settings field names, 2: the entry that was refused, as it was typed.
-#: includes/class-admin.php:816
+#: includes/class-admin.php:823
 msgid "Settings were not saved: %1$s could not be accepted: \"%2$s\". A path must belong to this site and contain no spaces. Correct it and save again."
 msgstr ""
 
 #. translators: %s: must-use plugin directory or file name.
-#: includes/class-attribution.php:118
+#: includes/class-attribution.php:130
 msgid "Must-use plugin: %s"
 msgstr ""
 
-#: includes/class-attribution.php:128
+#: includes/class-attribution.php:140
 msgid "WordPress Core"
 msgstr ""
 
-#: includes/class-attribution.php:129
+#: includes/class-attribution.php:141
 msgid "Uploads"
 msgstr ""
 
-#: includes/class-attribution.php:130
-#: includes/class-export.php:709
+#: includes/class-attribution.php:142
+#: includes/class-export.php:712
 msgid "Inline script"
 msgstr ""
 
-#: includes/class-attribution.php:131
+#: includes/class-attribution.php:143
 msgid "Site"
+msgstr ""
+
+#: includes/class-attribution.php:145
+msgid "Unreadable source URL"
 msgstr ""
 
 #: includes/class-collector.php:266
@@ -1401,190 +1417,194 @@ msgstr ""
 msgid "Too many reports."
 msgstr ""
 
-#: includes/class-export.php:279
+#: includes/class-export.php:281
 msgid "Type"
 msgstr ""
 
-#: includes/class-export.php:280
+#: includes/class-export.php:282
 msgid "Party"
 msgstr ""
 
-#: includes/class-export.php:289
+#: includes/class-export.php:291
 msgid "Authorised by"
 msgstr ""
 
-#: includes/class-export.php:290
+#: includes/class-export.php:292
 msgid "Authorised at"
 msgstr ""
 
-#: includes/class-export.php:292
+#: includes/class-export.php:294
 msgid "Current hash"
 msgstr ""
 
-#: includes/class-export.php:293
+#: includes/class-export.php:295
 msgid "Last checked"
 msgstr ""
 
-#: includes/class-export.php:295
+#: includes/class-export.php:297
 msgid "First seen"
 msgstr ""
 
-#: includes/class-export.php:297
+#: includes/class-export.php:299
 msgid "Why no hash"
 msgstr ""
 
-#: includes/class-export.php:320
+#: includes/class-export.php:322
 msgid "Weekly"
 msgstr ""
 
-#: includes/class-export.php:321
+#: includes/class-export.php:323
 msgid "Manual"
 msgstr ""
 
-#: includes/class-export.php:322
+#: includes/class-export.php:324
 msgid "Command line"
 msgstr ""
 
-#: includes/class-export.php:323
+#: includes/class-export.php:325
 msgid "Scheduled"
 msgstr ""
 
-#: includes/class-export.php:338
+#: includes/class-export.php:340
 msgid "Inline"
 msgstr ""
 
-#: includes/class-export.php:339
+#: includes/class-export.php:341
 msgid "External"
 msgstr ""
 
-#: includes/class-export.php:354
+#: includes/class-export.php:342
+msgid "Unreadable URL"
+msgstr ""
+
+#: includes/class-export.php:357
 msgid "First-party"
 msgstr ""
 
-#: includes/class-export.php:355
+#: includes/class-export.php:358
 msgid "Third-party"
 msgstr ""
 
-#: includes/class-export.php:370
+#: includes/class-export.php:373
 msgid "No change"
 msgstr ""
 
-#: includes/class-export.php:371
+#: includes/class-export.php:374
 msgid "Changes recorded"
 msgstr ""
 
-#: includes/class-export.php:388
+#: includes/class-export.php:391
 msgid "Dragon Checkout Guard browser collector: part of this site's script-integrity monitoring control"
 msgstr ""
 
-#: includes/class-export.php:389
+#: includes/class-export.php:392
 msgid "Dragon Checkout Guard browser collector configuration: part of this site's script-integrity monitoring control"
 msgstr ""
 
-#: includes/class-export.php:402
+#: includes/class-export.php:405
 msgid "Checked at (UTC)"
 msgstr ""
 
-#: includes/class-export.php:403
+#: includes/class-export.php:406
 msgid "Trigger"
 msgstr ""
 
-#: includes/class-export.php:404
+#: includes/class-export.php:407
 msgid "Pages in run"
 msgstr ""
 
-#: includes/class-export.php:405
+#: includes/class-export.php:408
 msgid "Scripts seen"
 msgstr ""
 
-#: includes/class-export.php:406
+#: includes/class-export.php:409
 msgid "New scripts"
 msgstr ""
 
-#: includes/class-export.php:407
+#: includes/class-export.php:410
 msgid "Changes found by this check"
 msgstr ""
 
-#: includes/class-export.php:408
+#: includes/class-export.php:411
 msgid "Scripts still flagged"
 msgstr ""
 
-#: includes/class-export.php:409
+#: includes/class-export.php:412
 msgid "Headers still flagged"
 msgstr ""
 
-#: includes/class-export.php:410
+#: includes/class-export.php:413
 msgid "Outcome"
 msgstr ""
 
 #. translators: %s: number of scripts still flagged as changed.
-#: includes/class-export.php:584
+#: includes/class-export.php:587
 msgid "%s script"
 msgid_plural "%s scripts"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of response headers still flagged as changed.
-#: includes/class-export.php:590
+#: includes/class-export.php:593
 msgid "%s header"
 msgid_plural "%s headers"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: a script count phrase such as "2 scripts", 2: a header count phrase such as "1 header".
-#: includes/class-export.php:597
+#: includes/class-export.php:600
 msgid "%1$s and %2$s are still flagged as changed and awaiting review."
 msgstr ""
 
 #. translators: %s: a count phrase such as "2 scripts" or "1 header".
-#: includes/class-export.php:608
+#: includes/class-export.php:611
 msgid "%s is still flagged as changed and awaiting review."
 msgid_plural "%s are still flagged as changed and awaiting review."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of rows left out of the export.
-#: includes/class-export.php:634
+#: includes/class-export.php:637
 msgid "[truncated: %s row omitted]"
 msgid_plural "[truncated: %s rows omitted]"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: shown in the first cell of the last row when an export stopped short and the number of remaining rows is not known.
-#: includes/class-export.php:638
+#: includes/class-export.php:641
 msgid "[truncated: further rows omitted]"
 msgstr ""
 
 #. translators: %s: the inline script's registered handle, or the start of its content fingerprint.
-#: includes/class-export.php:714
+#: includes/class-export.php:717
 msgid "Inline script (%s)"
 msgstr ""
 
-#: includes/class-export.php:740
+#: includes/class-export.php:743
 msgid "Dragon Checkout Guard (automatic)"
 msgstr ""
 
-#: includes/class-export.php:746
+#: includes/class-export.php:749
 msgid "Not recorded"
 msgstr ""
 
-#: includes/class-inline-fingerprint.php:72
+#: includes/class-inline-fingerprint.php:91
 msgid "[preview unavailable]"
 msgstr ""
 
-#: includes/class-installer.php:440
+#: includes/class-installer.php:484
 msgid "Dragon Checkout Guard could not create its database tables. Check the database user can CREATE TABLE and reload this page to retry."
 msgstr ""
 
-#: includes/class-installer.php:442
+#: includes/class-installer.php:486
 msgid "Dragon Checkout Guard could not schedule its scan jobs. Check WP-Cron is not disabled and reload this page to retry."
 msgstr ""
 
-#: includes/class-installer.php:444
+#: includes/class-installer.php:488
 msgid "Dragon Checkout Guard could not save its schema version. Check the options table is writable and reload this page to retry."
 msgstr ""
 
-#: includes/class-installer.php:446
+#: includes/class-installer.php:490
 msgid "Dragon Checkout Guard did not finish installing. Reload this page to retry."
 msgstr ""
 
@@ -1754,50 +1774,50 @@ msgstr ""
 msgid "Loaded by the fraud-screening service to profile the device behind the order before the payment is taken; the bundle is served and updated by the vendor."
 msgstr ""
 
-#: includes/class-known-providers.php:422
+#: includes/class-known-providers.php:556
 msgid "Payment"
 msgstr ""
 
-#: includes/class-known-providers.php:423
+#: includes/class-known-providers.php:557
 msgid "WordPress"
 msgstr ""
 
-#: includes/class-known-providers.php:424
+#: includes/class-known-providers.php:558
 msgid "Fraud checks"
 msgstr ""
 
-#: includes/class-known-providers.php:425
+#: includes/class-known-providers.php:559
 msgid "Tag manager"
 msgstr ""
 
-#: includes/class-known-providers.php:426
+#: includes/class-known-providers.php:560
 msgid "Analytics"
 msgstr ""
 
-#: includes/class-known-providers.php:427
+#: includes/class-known-providers.php:561
 msgid "Chat"
 msgstr ""
 
-#: includes/class-loopback.php:48
+#: includes/class-loopback.php:54
 msgid "No loopback URL is available for this page."
 msgstr ""
 
-#: includes/class-loopback.php:57
+#: includes/class-loopback.php:63
 msgid "The page URL is not on this site."
 msgstr ""
 
 #. translators: %d: HTTP status code.
-#: includes/class-loopback.php:97
+#: includes/class-loopback.php:103
 msgid "Loopback request was redirected (HTTP %d). The page may need a cart or a signed-in session, which a scan cannot supply; it is still captured passively when a real shopper visits it."
 msgstr ""
 
 #. translators: %d: HTTP status code.
-#: includes/class-loopback.php:112
+#: includes/class-loopback.php:118
 msgid "Loopback request returned HTTP %d."
 msgstr ""
 
 #. translators: %s: maximum response size, e.g. "5 MB".
-#: includes/class-loopback.php:134
+#: includes/class-loopback.php:140
 msgid "The page response is larger than %s, so the scan only received part of it. It was not parsed: a partly read page would under-report the scripts it loads. Anything the page recorded for itself while serving the request is still in the inventory."
 msgstr ""
 
@@ -1810,7 +1830,7 @@ msgstr ""
 msgid "The observation could not be promoted; the database write failed."
 msgstr ""
 
-#: includes/class-plugin.php:106
+#: includes/class-plugin.php:107
 msgid "This site uses Dragon Checkout Guard to record the scripts and response headers loaded on its own checkout pages, as evidence supporting its PCI DSS 6.4.3 / 11.6.1 assessment. It stores script URLs, script content hashes and response-header values, plus which administrator authorised or revoked a script - never a visitor&#8217;s name, email, IP address or any other personal data. The anonymous browser collector&#8217;s per-address rate limit is keyed on a keyed hash of the address and kept in a transient for two minutes; on sites without a persistent object cache that transient lives in the options table for that time. Inline script previews are stored with sensitive values redacted."
 msgstr ""
 
@@ -2056,25 +2076,31 @@ msgstr[1] ""
 msgid "The evidence record for this scan could not be written."
 msgstr ""
 
-#: includes/class-scanner.php:512
-#: includes/class-server-capture.php:1323
+#: includes/class-scanner.php:540
+#: includes/class-scanner.php:589
+#: includes/class-server-capture.php:1759
 msgid "Response headers could not be recorded."
 msgstr ""
 
-#: includes/class-scanner.php:556
+#. translators: %s: why the request failed.
+#: includes/class-scanner.php:581
+msgid "Response headers could not be read: %s"
+msgstr ""
+
+#: includes/class-scanner.php:626
 msgid "Some scripts on the page could not be recorded."
 msgstr ""
 
-#: includes/class-server-capture.php:318
+#: includes/class-server-capture.php:349
 msgid "Could not start output buffering; captured the registry only."
 msgstr ""
 
-#: includes/class-server-capture.php:812
-#: includes/class-server-capture.php:847
+#: includes/class-server-capture.php:1090
+#: includes/class-server-capture.php:1127
 msgid "A script seen on the page could not be recorded."
 msgstr ""
 
-#: includes/class-server-capture.php:836
+#: includes/class-server-capture.php:1114
 msgid "The collector's own authorisation record could not be written."
 msgstr ""
 

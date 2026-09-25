@@ -32,7 +32,7 @@ class Installer {
 	 * never reach a newly added confirmation: the installations needing the repair
 	 * are exactly the ones that would skip it.
 	 */
-	const DB_VERSION = '5';
+	const DB_VERSION = '6';
 
 	/**
 	 * Option holding the installed schema version.
@@ -342,11 +342,49 @@ class Installer {
 	 * install (tables, cron, schema version stamp).
 	 */
 	public static function activate(): void {
+		self::ensure_token();
+
+		self::install();
+	}
+
+	/**
+	 * Per-request self-repair, hooked on `init`: put back a collector token,
+	 * the tables or a recurring cron event that has gone missing.
+	 *
+	 * Activation alone cannot be relied on for any of them. Network
+	 * activation runs the activation hook on the main site only, so a
+	 * subsite would have no token (its browser collector would never load)
+	 * and no tables - and until an administrator opened its dashboard,
+	 * every checkout capture on it would write to tables that are not
+	 * there. A site whose schema version is not the current one is
+	 * therefore installed here, on whichever request comes first, through
+	 * the same throttled `maybe_upgrade()` the dashboard uses. A cron event
+	 * deleted after install (a cron cleaner, a migrated cron option) would
+	 * otherwise stop the weekly 11.6.1 check with nothing to say so. When
+	 * nothing is missing all of this is a cached `get_option()` and
+	 * `wp_next_scheduled()`.
+	 */
+	public static function ensure_runtime(): void {
+		self::ensure_token();
+
+		if ( (string) get_option( self::VERSION_OPTION, '' ) !== self::DB_VERSION ) {
+			// Installs and schedules cron, or records why it could not.
+			self::maybe_upgrade();
+
+			return;
+		}
+
+		self::schedule_cron();
+	}
+
+	/**
+	 * Generate the collector token if this site has none. An existing
+	 * token is never replaced: rotating it is an explicit admin action.
+	 */
+	private static function ensure_token(): void {
 		if ( ! get_option( self::TOKEN_OPTION ) ) {
 			update_option( self::TOKEN_OPTION, wp_generate_password( 64, false, false ) );
 		}
-
-		self::install();
 	}
 
 	/**
@@ -360,6 +398,8 @@ class Installer {
 	 * @return bool
 	 */
 	private static function install(): bool {
+		self::ensure_token();
+
 		if ( ! self::create_tables() ) {
 			return self::fail_install( 'tables' );
 		}
@@ -367,6 +407,10 @@ class Installer {
 		if ( ! self::schedule_cron() ) {
 			return self::fail_install( 'cron' );
 		}
+
+		// Best effort: a row it cannot re-key keeps its old key, and the
+		// script is recorded again as a new row on its next sighting.
+		Script_Store::rekey_legacy_srcs( home_url( '/' ) );
 
 		update_option( self::VERSION_OPTION, self::DB_VERSION );
 

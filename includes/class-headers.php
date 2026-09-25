@@ -158,6 +158,31 @@ class Headers {
 	}
 
 	/**
+	 * A partial view of a page's headers, completed from what is stored.
+	 *
+	 * For a source that cannot see every header the page is sent with
+	 * (`headers_list()` holds only what PHP set): each stored header that
+	 * is absent from `$current` keeps its last observed value, so the
+	 * partial view can report a header that appeared or changed but never
+	 * one that "disappeared" only because the source could not see it.
+	 *
+	 * @param array<string,string>           $current  From `extract()`.
+	 * @param array<int,array<string,mixed>> $existing Rows from `for_page()`.
+	 * @return array<string,string>
+	 */
+	public static function fill_absent( array $current, array $existing ): array {
+		foreach ( $existing as $row ) {
+			$name = (string) ( $row['header_name'] ?? '' );
+
+			if ( '' !== $name && ! array_key_exists( $name, $current ) && null !== ( $row['current_value'] ?? null ) ) {
+				$current[ $name ] = (string) $row['current_value'];
+			}
+		}
+
+		return $current;
+	}
+
+	/**
 	 * Record one observation of a page's monitored headers.
 	 *
 	 * First sighting for `$page_key` (no existing `dcg_headers` rows) with a
@@ -479,15 +504,33 @@ class Headers {
 	}
 
 	/**
-	 * Count of `dcg_headers` rows currently flagged `changed`.
+	 * Count of `dcg_headers` rows currently flagged `changed`, on pages in
+	 * scope.
 	 *
+	 * A page taken out of scope keeps its rows (they are the record), but
+	 * the Headers tab lists in-scope pages only, so a flag left on one of
+	 * them could never be accepted. Counting it would hold the banner, the
+	 * Site Health test and the evidence record's "headers still flagged" at
+	 * a number nobody can clear.
+	 *
+	 * @param array<int,string>|null $page_keys Pages to count; null means every page in scope.
 	 * @return int
 	 */
-	public static function changed_count(): int {
+	public static function changed_count( ?array $page_keys = null ): int {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table aggregate.
-		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE changed = 1', self::table() ) );
+		$page_keys = null === $page_keys ? array_keys( Scope::enabled_keys() ) : $page_keys;
+		$page_keys = array_values( array_unique( array_map( 'strval', $page_keys ) ) );
+
+		if ( array() === $page_keys ) {
+			return 0;
+		}
+
+		$placeholders = implode( ', ', array_fill( 0, count( $page_keys ), '%s' ) );
+		$sql          = "SELECT COUNT(*) FROM %i WHERE changed = 1 AND page_key IN ( {$placeholders} )";
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $placeholders holds only %s tokens (no values), one per page key; every value is passed through prepare().
+		return (int) $wpdb->get_var( $wpdb->prepare( $sql, array_merge( array( self::table() ), $page_keys ) ) );
 	}
 
 	/**

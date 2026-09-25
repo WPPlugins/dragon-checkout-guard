@@ -349,34 +349,65 @@ class Known_Providers {
 	 * match is final, so a Stripe bundle enqueued under a WooCommerce handle
 	 * is still reported as Stripe.
 	 *
-	 * @param string|null $src    Normalised script src, or null for an inline script.
-	 * @param string|null $handle Enqueue handle, when one is known.
+	 * A plugin-directory path or an enqueue handle proves nothing about a
+	 * script served from somebody else's host: anyone can publish a file at
+	 * `/wp-content/plugins/woocommerce/...` or enqueue a script under the
+	 * handle `stripe`. Those two fallbacks therefore only apply to a script
+	 * with no host (inline or relative) or one served from one of the
+	 * site's own hosts, compared exactly and case-insensitively - a
+	 * subdomain or a CDN host is not the site unless the caller says so.
+	 *
+	 * The handle is taken on trust, so a caller holding a stored row passes
+	 * it through `match_row()`, which drops any handle that came from page
+	 * markup rather than WordPress's script registry.
+	 *
+	 * @param string|null        $src        Normalised script src, or null for an inline script.
+	 * @param string|null        $handle     Enqueue handle, when one is known.
+	 * @param array<string>|null $site_hosts The site's own hosts; null reads them from
+	 *                                       `home_url()`, `site_url()`, `content_url()` and `plugins_url()`.
 	 * @return array{id:string,category:string,provider:string,purpose:string,justification:string,integrity_method:string,note:string}|null
 	 */
-	public static function match( ?string $src, ?string $handle ): ?array {
+	public static function match( ?string $src, ?string $handle, ?array $site_hosts = null ): ?array {
 		$src  = null === $src ? '' : trim( $src );
 		$host = '';
 		$path = '';
 
+		$site = '';
+
 		if ( '' !== $src ) {
-			$parts = wp_parse_url( $src );
+			// Host, port and path as a browser parses them, so a stored src
+			// recorded before srcs were normalised that way (`evil.com\@js.
+			// stripe.com`) is judged by where the browser really loaded it.
+			$site = Url_Normaliser::site( $src );
+			$full = '' !== $site ? Url_Normaliser::path_of( $src ) : null;
 
-			if ( is_array( $parts ) ) {
-				$host = isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '';
-				$path = isset( $parts['path'] ) ? (string) $parts['path'] : '';
-			}
-
-			// A relative or unparseable src has no host to match, but its
-			// text can still carry a plugin directory, so it is treated as
-			// a path.
-			if ( '' === $host && '' === $path ) {
-				$path = $src;
+			if ( null !== $full ) {
+				$host = strtolower( (string) preg_replace( '/:\d+$/', '', $site ) );
+				// Dot segments in every spelling a browser or server
+				// resolves (`%2e%2e`, `..\`, `..%2f`) are resolved before
+				// matching, so a path that passes through
+				// `plugins/woocommerce/` on its way to somewhere else is not
+				// labelled WooCommerce.
+				$path = Url_Normaliser::served_path( $full );
+			} elseif ( 0 === strpos( $src, '/' ) ) {
+				// A root-relative src is the site's own path. Any other text
+				// (a `data:` URI, a src nothing could parse) names no
+				// directory the site serves.
+				$path = Url_Normaliser::served_path( (string) wp_parse_url( $src, PHP_URL_PATH ) );
 			}
 		}
 
 		$found = '' !== $host ? self::match_host( $host, $path ) : null;
 
-		if ( null === $found && '' !== $path ) {
+		if ( null !== $found ) {
+			return self::present( $found );
+		}
+
+		if ( '' !== $site && ! in_array( $site, self::normalise_sites( $site_hosts ), true ) ) {
+			return null;
+		}
+
+		if ( '' !== $path ) {
 			$found = self::match_path( $path );
 		}
 
@@ -385,6 +416,109 @@ class Known_Providers {
 		}
 
 		return null === $found ? null : self::present( $found );
+	}
+
+	/**
+	 * The known provider behind a stored `dcg_scripts` row, trusting its
+	 * handle only where WordPress itself vouched for it.
+	 *
+	 * @param array<string,mixed>            $row        The `dcg_scripts` row.
+	 * @param array<string,array<int,string>> $pages      This row's `page_key => source types`
+	 *                                                   map, from `Script_Store::pages_for()`.
+	 * @param array<string>|null             $site_hosts As for `match()`.
+	 * @return array{id:string,category:string,provider:string,purpose:string,justification:string,integrity_method:string,note:string}|null
+	 */
+	public static function match_row( array $row, array $pages, ?array $site_hosts = null ): ?array {
+		$src = isset( $row['src'] ) && is_string( $row['src'] ) && '' !== $row['src'] ? $row['src'] : null;
+
+		return self::match( $src, self::trusted_handle( $row, $pages ), $site_hosts );
+	}
+
+	/**
+	 * A row's handle, or null when nothing but the page itself vouches for it.
+	 *
+	 * The stored handle can come from three places. The `registry` tier reads
+	 * it from WordPress's script registry, which page output cannot write to.
+	 * The `html` tier reads it from the rendered markup: an inline block's
+	 * `id="{handle}-js-extra|before|after|translations"`, or an importmap
+	 * specifier - both attributes anything on the page can print, so
+	 * `<script id="stripe-js-extra">` would otherwise earn Stripe's label and
+	 * justification. A browser-confirmed row never carries one.
+	 *
+	 * So a handle is used only when the `registry` tier has recorded the row
+	 * too. An inline block's key is built from its handle and position, so a
+	 * registry sighting of that key proves WordPress printed that exact
+	 * handle's block. An `importmap` row keeps the specifier it was first
+	 * recorded with even after the registry sees the same src as a module,
+	 * so its handle is never used.
+	 *
+	 * @param array<string,mixed>            $row   The `dcg_scripts` row.
+	 * @param array<string,array<int,string>> $pages This row's `page_key => source types` map.
+	 * @return string|null
+	 */
+	public static function trusted_handle( array $row, array $pages ): ?string {
+		$handle = isset( $row['handle'] ) && is_string( $row['handle'] ) ? $row['handle'] : '';
+
+		if ( '' === $handle || 'importmap' === ( $row['kind'] ?? '' ) ) {
+			return null;
+		}
+
+		foreach ( $pages as $types ) {
+			if ( is_array( $types ) && in_array( 'registry', $types, true ) ) {
+				return $handle;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * The sites this site serves its own scripts from, as
+	 * `Url_Normaliser::site()` writes them (host, plus a non-default port).
+	 *
+	 * @return array<int,string>
+	 */
+	private static function site_hosts(): array {
+		$hosts = array();
+
+		foreach ( array( 'home_url', 'site_url', 'content_url', 'plugins_url' ) as $source ) {
+			if ( ! function_exists( $source ) ) {
+				continue;
+			}
+
+			$site = Url_Normaliser::site( (string) $source() );
+
+			if ( '' !== $site ) {
+				$hosts[] = $site;
+			}
+		}
+
+		return array_values( array_unique( $hosts ) );
+	}
+
+	/**
+	 * A caller's list of the site's hosts in `Url_Normaliser::site()` form,
+	 * or the site's own when there is none.
+	 *
+	 * @param array<string>|null $site_hosts Hosts (optionally `host:port`), or null.
+	 * @return array<int,string>
+	 */
+	private static function normalise_sites( ?array $site_hosts ): array {
+		if ( null === $site_hosts ) {
+			return self::site_hosts();
+		}
+
+		$sites = array();
+
+		foreach ( $site_hosts as $host ) {
+			$site = Url_Normaliser::site( '//' . ltrim( (string) $host, '/' ) );
+
+			if ( '' !== $site ) {
+				$sites[] = $site;
+			}
+		}
+
+		return $sites;
 	}
 
 	/**
@@ -496,30 +630,34 @@ class Known_Providers {
 	}
 
 	/**
-	 * The best path-fragment match, longest fragment first, so
-	 * `plugins/woocommerce-payments/` is not read as `plugins/woocommerce/`.
+	 * The entry for the plugin folder a site path is served from, when the
+	 * path is below this install's real plugins directory URL
+	 * (`plugins_url()`, see Site_Paths) - never a folder name found anywhere
+	 * else in it, so `/wp-content/uploads/x/plugins/woocommerce/skim.js` is
+	 * not WooCommerce. Each entry's `paths` names whole folders
+	 * (`plugins/<folder>/`), so `woocommerce-payments` is never read as
+	 * `woocommerce`.
 	 *
-	 * @param string $path Src path.
+	 * @param string $path Src path, dot segments already resolved.
 	 * @return array<string,mixed>|null
 	 */
 	private static function match_path( string $path ): ?array {
-		$best       = null;
-		$best_score = -1;
+		$paths = Site_Paths::map();
+		$below = Site_Paths::remainder( $path, $paths['plugins']['path'] );
+
+		if ( null === $below || 1 !== preg_match( '#^/([^/]+)/#', $below, $matches ) ) {
+			return null;
+		}
+
+		$folder = 'plugins/' . $matches[1] . '/';
 
 		foreach ( self::entries() as $entry ) {
-			foreach ( $entry['paths'] as $fragment ) {
-				if ( '' === $fragment || false === strpos( $path, $fragment ) ) {
-					continue;
-				}
-
-				if ( strlen( $fragment ) > $best_score ) {
-					$best       = $entry;
-					$best_score = strlen( $fragment );
-				}
+			if ( in_array( $folder, $entry['paths'], true ) ) {
+				return $entry;
 			}
 		}
 
-		return $best;
+		return null;
 	}
 
 	/**

@@ -136,13 +136,39 @@ class Server_Capture {
 	private int $ob_level = 0;
 
 	/**
-	 * Whether this request actually got as far as sending our own
-	 * `Cache-Control`/`Referrer-Policy` - false when headers had already
-	 * been sent, in which case there is nothing to carry forward.
+	 * Whether this capture leaves out the admin bar's scripts: set in full
+	 * mode when the admin bar is on the page, which only happens for an
+	 * administrator's "Open & capture" - a shopper never gets it.
 	 *
 	 * @var bool
 	 */
-	private bool $headers_mutated = false;
+	private bool $exclude_admin_bar = false;
+
+	/**
+	 * Script keys the registry tier left out as admin-only, used as a set,
+	 * so the markup tier leaves out the same scripts.
+	 *
+	 * @var array<string,bool>
+	 */
+	private array $excluded_keys = array();
+
+	/**
+	 * Inline blocks of the admin-only handles the registry tier left out:
+	 * `inline_key()` => the exact bodies WordPress prints for that block.
+	 * The markup tier drops a block with that id only when its body is one
+	 * of these - anything else printed under the id is not WordPress's.
+	 *
+	 * @var array<string,array<int,string>>
+	 */
+	private array $excluded_inline = array();
+
+	/**
+	 * Where this request's own response headers are read from:
+	 * `headers_list()` unless a test supplies a stand-in.
+	 *
+	 * @var callable|null
+	 */
+	private $header_source = null;
 
 	/**
 	 * sha256 of the capture token this request consumed (full mode only),
@@ -180,6 +206,14 @@ class Server_Capture {
 	 * @var bool
 	 */
 	private bool $finished = false;
+
+	/**
+	 * `Html_Parser` warning codes from the last `sightings_from_html()`
+	 * parse (see `ingest_html()`).
+	 *
+	 * @var array<int,string>
+	 */
+	private static array $parse_warnings = array();
 
 	/**
 	 * The singleton.
@@ -303,12 +337,9 @@ class Server_Capture {
 			nocache_headers();
 			header( 'Referrer-Policy: same-origin' );
 			header( self::CAPTURE_HEADER . ': captured; ' . $raw_token );
-
-			// Only now is there anything for observe_headers() to carry
-			// forward - if headers were already sent, the response carries
-			// whatever the site itself set and can be observed verbatim.
-			$this->headers_mutated = true;
 		}
+
+		$this->exclude_admin_bar = is_admin_bar_showing();
 
 		if ( ob_start( array( $this, 'buffer_callback' ) ) ) {
 			$this->ob_level = ob_get_level();
@@ -333,6 +364,23 @@ class Server_Capture {
 	 * @param string $key Page key.
 	 */
 	private function maybe_start_passive( string $key ): void {
+		// A pageview with the admin bar is an administrator's, carrying
+		// scripts no shopper is ever sent (the admin bar's own, and whatever
+		// else loads only for editors), so it is not a view of the payment
+		// page worth recording. Checked before the rate-limit slot is taken,
+		// so the next shopper's pageview is still captured.
+		if ( is_admin_bar_showing() ) {
+			return;
+		}
+
+		// A scan's own tokenless header probe is not a shopper either, and
+		// letting it take the rate-limit slot would suppress the next real
+		// pageview's capture after every scan. A request that forges the
+		// header only opts itself out.
+		if ( isset( $_SERVER['HTTP_X_DRAGON_CHECKOUT_GUARD'] ) ) {
+			return;
+		}
+
 		$transient = self::PASSIVE_TRANSIENT_PREFIX . $key;
 
 		if ( get_transient( $transient ) ) {
@@ -481,17 +529,28 @@ class Server_Capture {
 				)
 			);
 
+			$admin_only = $this->exclude_admin_bar ? self::admin_bar_handles( $wp_scripts ) : array();
+
 			foreach ( $handles as $handle ) {
 				$registered = $wp_scripts->registered[ $handle ] ?? null;
 				$raw_src    = ( $registered && is_string( $registered->src ) ) ? $registered->src : '';
 				$owner      = null;
 
+				if ( in_array( $handle, $admin_only, true ) ) {
+					$this->exclude_handle( $handle, $raw_src, $wp_scripts, $home );
+
+					continue;
+				}
+
 				if ( '' !== $raw_src ) {
-					$normalised = Url_Normaliser::normalise( self::resolve_registry_src( $raw_src, $wp_scripts ), $home );
+					$resolved   = self::resolve_registry_src( $raw_src, $wp_scripts );
+					$normalised = Url_Normaliser::normalise( $resolved, $home );
 
 					if ( null !== $normalised ) {
 						$owner = Attribution::attribute( $normalised, $home );
 						$out[] = self::sighting_from_src( $normalised, 'script', $handle, $owner, $redacted );
+					} elseif ( '' !== trim( $resolved ) ) {
+						$out[] = self::sighting_from_unparsed( $resolved, 'script', $handle, $redacted );
 					}
 				}
 
@@ -532,7 +591,189 @@ class Server_Capture {
 		// one key twice; first sighting of a key wins. Two inline blocks
 		// cannot collide here - handles are unique and each position is read
 		// once - so this only saves a redundant last_seen bump.
-		return self::dedupe_by_key( array_merge( $out, $this->module_snapshot( $home, $redacted ) ) );
+		return self::dedupe_by_key( array_merge( $out, $this->module_snapshot( $home, $redacted ) ), $home );
+	}
+
+	/**
+	 * The admin bar's handle and every dependency of it that nothing else
+	 * printed on the page needs - the scripts that are on the page only
+	 * because an administrator is looking at it. A dependency the page
+	 * itself also uses stays in: a shopper gets it too.
+	 *
+	 * @param \WP_Scripts $wp_scripts The scripts registry.
+	 * @return array<int,string>
+	 */
+	public static function admin_bar_handles( \WP_Scripts $wp_scripts ): array {
+		$printed = array_unique(
+			array_merge(
+				array_map( 'strval', (array) $wp_scripts->done ),
+				array_map( 'strval', (array) $wp_scripts->queue )
+			)
+		);
+
+		if ( ! in_array( 'admin-bar', $printed, true ) ) {
+			return array();
+		}
+
+		$bar_tree = self::dependency_closure( 'admin-bar', $wp_scripts );
+		$needed   = array();
+
+		foreach ( $printed as $handle ) {
+			if ( ! in_array( $handle, $bar_tree, true ) ) {
+				$needed = array_merge( $needed, self::dependency_closure( $handle, $wp_scripts ) );
+			}
+		}
+
+		return array_values( array_diff( $bar_tree, $needed ) );
+	}
+
+	/**
+	 * A handle and everything it depends on, directly or not.
+	 *
+	 * @param string      $handle     Script handle.
+	 * @param \WP_Scripts $wp_scripts The scripts registry.
+	 * @return array<int,string>
+	 */
+	private static function dependency_closure( string $handle, \WP_Scripts $wp_scripts ): array {
+		$seen  = array();
+		$stack = array( $handle );
+
+		while ( array() !== $stack ) {
+			$current = (string) array_pop( $stack );
+
+			if ( isset( $seen[ $current ] ) ) {
+				continue;
+			}
+
+			$seen[ $current ] = true;
+			$registered       = $wp_scripts->registered[ $current ] ?? null;
+
+			foreach ( ( $registered && isset( $registered->deps ) ) ? (array) $registered->deps : array() as $dep ) {
+				$stack[] = (string) $dep;
+			}
+		}
+
+		return array_keys( $seen );
+	}
+
+	/**
+	 * Remember every script key an admin-only handle would be recorded
+	 * under - its src and each of its inline blocks - so the markup tier
+	 * leaves the same scripts out.
+	 *
+	 * @param string      $handle     Script handle.
+	 * @param string      $raw_src    Its registered src, or ''.
+	 * @param \WP_Scripts $wp_scripts The scripts registry.
+	 * @param string      $home       Home URL.
+	 */
+	private function exclude_handle( string $handle, string $raw_src, \WP_Scripts $wp_scripts, string $home ): void {
+		if ( '' !== $raw_src ) {
+			$resolved   = self::resolve_registry_src( $raw_src, $wp_scripts );
+			$normalised = Url_Normaliser::normalise( $resolved, $home );
+
+			$this->excluded_keys[ null !== $normalised ? Url_Normaliser::script_key( $normalised, null ) : Url_Normaliser::unparsed_key( $resolved ) ] = true;
+		}
+
+		foreach ( array( 'data', 'before', 'after', 'translations' ) as $position ) {
+			$this->excluded_inline[ Url_Normaliser::inline_key( $handle, $position ) ] = self::inline_renderings( $handle, $position, $wp_scripts );
+		}
+	}
+
+	/**
+	 * The exact bodies WordPress prints for one of a handle's inline
+	 * blocks, as strings to compare a parsed block with byte for byte.
+	 *
+	 * More than one because core's output has changed over versions: since
+	 * WP 6.7 each block ends with a `//# sourceURL=` comment naming it
+	 * (`print_extra_script()` and `get_inline_script_data()` return the
+	 * block with it), while the raw registry data - what older cores
+	 * printed, and what a concatenated `data` block holds - does not. Each
+	 * is an exact rendering of the one registered block, not a pattern.
+	 *
+	 * @param string      $handle     Script handle.
+	 * @param string      $position   `data`|`before`|`after`|`translations`.
+	 * @param \WP_Scripts $wp_scripts The scripts registry.
+	 * @return array<int,string> Non-empty exact bodies; empty when WordPress prints no such block.
+	 */
+	private static function inline_renderings( string $handle, string $position, \WP_Scripts $wp_scripts ): array {
+		$renderings = array();
+
+		if ( 'translations' === $position ) {
+			$body = self::translations_body( $handle, $wp_scripts );
+
+			if ( '' !== $body ) {
+				$renderings[] = $body;
+				$renderings[] = $body . "\n//# sourceURL=" . rawurlencode( "{$handle}-js-translations" );
+			}
+
+			return $renderings;
+		}
+
+		try {
+			if ( 'data' === $position && method_exists( $wp_scripts, 'print_extra_script' ) ) {
+				$printed = $wp_scripts->print_extra_script( $handle, false );
+			} elseif ( 'data' !== $position && method_exists( $wp_scripts, 'get_inline_script_data' ) ) {
+				$printed = $wp_scripts->get_inline_script_data( $handle, $position );
+			} else {
+				$printed = null;
+			}
+		} catch ( \Throwable $e ) {
+			$printed = null;
+		}
+
+		if ( is_string( $printed ) ) {
+			$renderings[] = trim( $printed );
+		}
+
+		$renderings[] = self::inline_body( $wp_scripts->get_data( $handle, $position ) );
+
+		return array_values( array_filter( array_unique( $renderings ) ) );
+	}
+
+	/**
+	 * Whether a parsed inline block is exactly one WordPress prints for the
+	 * block it claims to be (see `inline_renderings()`).
+	 *
+	 * @param string            $body       Parsed block body, trimmed.
+	 * @param array<int,string> $renderings Exact bodies for that block.
+	 * @return bool
+	 */
+	private static function is_rendering_of( string $body, array $renderings ): bool {
+		$parsed = self::without_cdata_wrapper( $body );
+
+		foreach ( $renderings as $rendering ) {
+			if ( hash_equals( $rendering, $parsed ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Leave out the inline customize-support script core prints right after
+	 * the admin bar. It has no handle, so it is identified by printing it
+	 * again here and keying it the way the markup tier keys any anonymous
+	 * block.
+	 *
+	 * @param string $key Page key.
+	 */
+	private function exclude_customize_support( string $key ): void {
+		if ( ! $this->exclude_admin_bar || ! function_exists( 'wp_customize_support_script' ) ) {
+			return;
+		}
+
+		ob_start();
+
+		try {
+			wp_customize_support_script();
+		} finally {
+			$snippet = (string) ob_get_clean();
+		}
+
+		foreach ( self::sightings_from_html( $key, $snippet ) as $sighting ) {
+			$this->excluded_keys[ (string) ( $sighting['script_key'] ?? '' ) ] = true;
+		}
 	}
 
 	/**
@@ -598,6 +839,10 @@ class Server_Capture {
 			$normalised = Url_Normaliser::normalise( (string) $src, $home );
 
 			if ( null === $normalised ) {
+				if ( '' !== trim( (string) $src ) ) {
+					$out[] = self::sighting_from_unparsed( (string) $src, 'module', (string) $id, $redacted );
+				}
+
 				continue;
 			}
 
@@ -651,6 +896,33 @@ class Server_Capture {
 		}
 
 		return trim( $data );
+	}
+
+	/**
+	 * Build a sighting for a script whose src `Url_Normaliser::normalise()`
+	 * could not parse as an http(s) URL. It has no src to fetch or match a
+	 * provider on, so none is stored: the row is keyed on the raw text and
+	 * shows a short redacted copy of it, and the integrity check - which
+	 * only ever reads `src` - never fetches it.
+	 *
+	 * @param string        $raw_src  The src exactly as given.
+	 * @param string        $kind     `script`|`module`|`modulepreload`|`importmap`.
+	 * @param string|null   $handle   WP handle / module id / specifier, if known.
+	 * @param array<string> $redacted Query params to redact for display.
+	 * @return array<string,mixed>
+	 */
+	private static function sighting_from_unparsed( string $raw_src, string $kind, ?string $handle, array $redacted ): array {
+		return array(
+			'script_key'         => Url_Normaliser::unparsed_key( $raw_src ),
+			'kind'               => $kind,
+			'src'                => null,
+			'src_host'           => null,
+			'src_display'        => Url_Normaliser::unparsed_display( $raw_src, $redacted ),
+			'inline_fingerprint' => null,
+			'inline_preview'     => null,
+			'handle'             => $handle,
+			'attribution'        => Attribution::UNPARSED,
+		);
 	}
 
 	/**
@@ -715,24 +987,30 @@ class Server_Capture {
 		// table an assessor reads. That block is identifiable by the
 		// collector's own config variable name regardless of which token it
 		// carries, so blanket-redact it before it is previewed. The fingerprint
-		// is computed on the token-scrubbed body and is unaffected either way,
-		// since normalise() collapses string literals.
+		// is computed on the token-scrubbed body and is unaffected either way:
+		// the token is a literal naming no location, which normalise()
+		// collapses.
 		$fingerprint = Inline_Fingerprint::fingerprint( $body );
 
 		$keyed_on_handle = null !== $handle && '' !== $handle && null !== $position;
 
 		return array(
-			'script_key'         => $keyed_on_handle
+			'script_key'                => $keyed_on_handle
 				? Url_Normaliser::inline_key( (string) $handle, (string) $position )
 				: Url_Normaliser::script_key( null, $fingerprint ),
-			'kind'               => $kind,
-			'src'                => null,
-			'src_host'           => null,
-			'src_display'        => null,
-			'inline_fingerprint' => $fingerprint,
-			'inline_preview'     => Inline_Fingerprint::preview( self::scrub_collector_config( $body ) ),
-			'handle'             => $handle,
-			'attribution'        => Attribution::attribute( null, $home, $owner ),
+			'kind'                      => $kind,
+			'src'                       => null,
+			'src_host'                  => null,
+			'src_display'               => null,
+			'inline_fingerprint'        => $fingerprint,
+			// Read only by the store, to recognise a row fingerprinted by an
+			// older release; see `Script_Store::upsert_sighting()`.
+			'inline_legacy_fingerprint' => Inline_Fingerprint::legacy_fingerprint( $body ),
+			// Read only by `dedupe_by_key()`, which removes it.
+			'inline_raw_hash'           => Inline_Fingerprint::raw_hash( $body ),
+			'inline_preview'            => Inline_Fingerprint::preview( self::scrub_collector_config( $body ) ),
+			'handle'                    => $handle,
+			'attribution'               => Attribution::attribute( null, $home, $owner ),
 		);
 	}
 
@@ -838,13 +1116,21 @@ class Server_Capture {
 			}
 
 			if ( 'full' === $this->mode && ! $this->too_large && '' !== $this->copy ) {
-				$html                           = self::ingest_html( $key, $this->copy );
+				$this->exclude_customize_support( $key );
+
+				$html                           = self::ingest_html( $key, $this->copy, self::request_url(), array_keys( $this->excluded_keys ), $this->excluded_inline );
 				$counts['html']                 = $html['scripts'];
 				$counts['new']                 += $html['new'];
 				$counts['fingerprint_changed'] += $html['fingerprint_changed'];
 
 				if ( $html['failed'] > 0 ) {
 					$this->error = $this->error ?? __( 'A script seen on the page could not be recorded.', 'dragon-checkout-guard' );
+				}
+
+				// Everything was recorded, so this is not a failure, but the
+				// parse had to fall back to a raw scan and may over-report.
+				if ( ! empty( $html['warnings'] ) ) {
+					$counts['warnings'] = $html['warnings'];
 				}
 
 				foreach ( $html['keys'] as $html_key ) {
@@ -895,16 +1181,26 @@ class Server_Capture {
 	 * for a loopback response that came back without the marker (i.e. was
 	 * served by a cache in front of PHP).
 	 *
-	 * @param string $page_key Page key.
-	 * @param string $html     Raw page body.
+	 * @param string      $page_key Page key.
+	 * @param string      $html     Raw page body.
+	 * @param string|null $page_url URL the body was served at, for resolving
+	 *                              relative script URLs; null means the home URL.
+	 * @param array<int,string> $excluded_keys Script keys to leave out: the
+	 *                              admin-only scripts the registry tier skipped.
+	 * @param array<string,array<int,string>> $excluded_inline Inline blocks of
+	 *                              those scripts, `inline_key()` => the exact
+	 *                              bodies WordPress prints for each; see
+	 *                              `sightings_from_html()`.
 	 * @return array{scripts:int,new:int,fingerprint_changed:int,failed:int,keys:array<int,string>}
 	 *         `keys` are the script keys this parse recorded, so a caller that
 	 *         also recorded registry sightings can count the distinct scripts
 	 *         behind both tiers rather than adding the two totals together.
 	 *         `failed` counts the sightings the store recorded nothing for,
-	 *         which are in none of the other numbers.
+	 *         which are in none of the other numbers. `warnings`, present only
+	 *         when non-empty, carries the parser's warning codes (e.g.
+	 *         'incomplete_parse').
 	 */
-	public static function ingest_html( string $page_key, string $html ): array {
+	public static function ingest_html( string $page_key, string $html, ?string $page_url = null, array $excluded_keys = array(), array $excluded_inline = array() ): array {
 		$counts = array(
 			'scripts'             => 0,
 			'new'                 => 0,
@@ -913,7 +1209,17 @@ class Server_Capture {
 			'keys'                => array(),
 		);
 
-		foreach ( self::sightings_from_html( $page_key, $html ) as $sighting ) {
+		$sightings = self::sightings_from_html( $page_key, $html, $page_url, $excluded_inline );
+
+		if ( array() !== self::$parse_warnings ) {
+			$counts['warnings'] = self::$parse_warnings;
+		}
+
+		foreach ( $sightings as $sighting ) {
+			if ( in_array( (string) ( $sighting['script_key'] ?? '' ), $excluded_keys, true ) ) {
+				continue;
+			}
+
 			$result = Script_Store::upsert_sighting( $sighting, $page_key, 'html' );
 
 			// Id 0 means the store recorded nothing, so this sighting is on
@@ -945,18 +1251,48 @@ class Server_Capture {
 	 * storing nothing - so what identity each script is given can be
 	 * asserted without a database.
 	 *
-	 * @param string $page_key Page key the sightings belong to. Not used in
-	 *                         building them; kept so this and `ingest_html()`
-	 *                         take the same arguments.
-	 * @param string $html     Raw page body.
+	 * A relative src, modulepreload or importmap URL resolves against the
+	 * page's first `<base href>` (itself resolved against `$page_url`) when
+	 * the element comes after it, or against `$page_url` otherwise - what
+	 * the browser does. Only a `<base>` a browser honours counts - never
+	 * one in `<template>` content, in `<noscript>` (text while scripting is
+	 * on), or an SVG/MathML one (see `Html_Parser::parse()`).
+	 *
+	 * @param string      $page_key Page key the sightings belong to. Not used in
+	 *                              building them; kept so this and `ingest_html()`
+	 *                              take the same arguments.
+	 * @param string      $html     Raw page body.
+	 * @param string|null $page_url URL the body was served at; null means the home URL.
+	 * @param array<string,array<int,string>> $excluded_inline Admin-only handles' inline
+	 *                              blocks to leave out, `inline_key()` => the exact
+	 *                              bodies WordPress prints for each. A block printed
+	 *                              under one of those ids with any other body is not
+	 *                              WordPress's: it is recorded, keyed on its content.
 	 * @return array<int,array<string,mixed>> Sighting arrays for `Script_Store::upsert_sighting()`.
 	 */
-	public static function sightings_from_html( string $page_key, string $html ): array {
+	public static function sightings_from_html( string $page_key, string $html, ?string $page_url = null, array $excluded_inline = array() ): array {
 		unset( $page_key );
 
-		$parsed   = Html_Parser::parse( $html );
+		$parsed = Html_Parser::parse( $html );
+
+		self::$parse_warnings = isset( $parsed['warnings'] ) && is_array( $parsed['warnings'] ) ? array_values( $parsed['warnings'] ) : array();
+
 		$home     = home_url( '/' );
 		$redacted = Settings::redacted_params();
+
+		// Each element resolves against the `<base href>` in effect where it
+		// sits: one before the first `<base>` was fetched against the page
+		// URL, as a browser does.
+		$bases   = array();
+		$base_of = static function ( $href ) use ( &$bases, $page_url, $home ): string {
+			$index = null === $href ? '' : (string) $href;
+
+			if ( ! isset( $bases[ $index ] ) ) {
+				$bases[ $index ] = self::document_base( $page_url, null === $href ? null : (string) $href, $home );
+			}
+
+			return $bases[ $index ];
+		};
 
 		$sightings = array();
 
@@ -964,9 +1300,16 @@ class Server_Capture {
 			$kind = ( isset( $script['kind'] ) && '' !== $script['kind'] ) ? (string) $script['kind'] : 'script';
 
 			if ( isset( $script['src'] ) && is_string( $script['src'] ) && '' !== $script['src'] ) {
-				$normalised = Url_Normaliser::normalise( $script['src'], $home );
+				$normalised = Url_Normaliser::normalise( $script['src'], $home, $base_of( $script['base'] ?? null ) );
 
+				// A src no parser could agree on is still a script the
+				// browser may have run (a `data:` URI always is), so it is
+				// recorded under its raw text rather than skipped.
 				if ( null === $normalised ) {
+					if ( '' !== trim( $script['src'] ) ) {
+						$sightings[] = self::sighting_from_unparsed( $script['src'], $kind, null, $redacted );
+					}
+
 					continue;
 				}
 
@@ -1025,11 +1368,31 @@ class Server_Capture {
 				$owner    = null;
 			}
 
+			// An admin-only handle's block is left out only when it is
+			// exactly what WordPress prints for it. The id is page markup:
+			// `<script id="admin-bar-js-after">` injected into a checkout
+			// would otherwise vanish from "Open & capture". Anything else
+			// wearing the id loses the handle, as with the collector above,
+			// so it is not credited to the handle's owner either.
+			if ( null !== $handle && null !== $position ) {
+				$inline_key = Url_Normaliser::inline_key( $handle, $position );
+
+				if ( isset( $excluded_inline[ $inline_key ] ) ) {
+					if ( self::is_rendering_of( $body, (array) $excluded_inline[ $inline_key ] ) ) {
+						continue;
+					}
+
+					$handle   = null;
+					$position = null;
+					$owner    = null;
+				}
+			}
+
 			$sightings[] = self::sighting_from_inline( $body, $kind, $handle, $owner, $home, $position );
 		}
 
-		foreach ( $parsed['modulepreloads'] as $href ) {
-			$normalised = Url_Normaliser::normalise( (string) $href, $home );
+		foreach ( $parsed['modulepreloads'] as $index => $href ) {
+			$normalised = Url_Normaliser::normalise( (string) $href, $home, $base_of( $parsed['modulepreload_bases'][ $index ] ?? null ) );
 
 			if ( null !== $normalised ) {
 				$sightings[] = self::sighting_from_src(
@@ -1039,6 +1402,8 @@ class Server_Capture {
 					Attribution::attribute( $normalised, $home ),
 					$redacted
 				);
+			} elseif ( '' !== trim( (string) $href ) ) {
+				$sightings[] = self::sighting_from_unparsed( (string) $href, 'modulepreload', null, $redacted );
 			}
 		}
 
@@ -1050,7 +1415,7 @@ class Server_Capture {
 				continue;
 			}
 
-			$normalised = Url_Normaliser::normalise( $mapped, $home );
+			$normalised = Url_Normaliser::normalise( $mapped, $home, $base_of( $parsed['importmap_base'] ?? null ) );
 
 			if ( null !== $normalised ) {
 				$sightings[] = self::sighting_from_src(
@@ -1060,6 +1425,8 @@ class Server_Capture {
 					Attribution::attribute( $normalised, $home ),
 					$redacted
 				);
+			} elseif ( '' !== trim( $mapped ) ) {
+				$sightings[] = self::sighting_from_unparsed( $mapped, 'importmap', (string) $specifier, $redacted );
 			}
 		}
 
@@ -1069,7 +1436,7 @@ class Server_Capture {
 		// handle's - and upserting both would store one body's fingerprint
 		// and then flag the other as drift, writing a pair of `changed`
 		// events on every capture forever.
-		return self::dedupe_by_key( $sightings );
+		return self::dedupe_by_key( $sightings, $home );
 	}
 
 	/**
@@ -1194,23 +1561,52 @@ class Server_Capture {
 	}
 
 	/**
-	 * Collapse sightings that share a `script_key`, first occurrence wins.
+	 * Collapse sightings that share a `script_key`, first occurrence wins -
+	 * except for a second, different body under a handle-keyed block's id.
+	 *
+	 * WordPress prints one block per handle and position, so a second
+	 * `<script id="wc-checkout-js-extra">` with another body is not
+	 * WordPress's: dropping it would leave a script running on the payment
+	 * page that is never inventoried. It loses the handle and is recorded
+	 * on its own content, as an anonymous inline block, the same way a
+	 * block wearing the collector's or an admin-only handle's id is. Only a
+	 * byte-identical copy (a concat or cache plugin repeating the block) is
+	 * merged.
 	 *
 	 * @param array<int,array<string,mixed>> $sightings Sightings to filter.
+	 * @param string                         $home      Site home URL.
 	 * @return array<int,array<string,mixed>>
 	 */
-	private static function dedupe_by_key( array $sightings ): array {
+	private static function dedupe_by_key( array $sightings, string $home = '' ): array {
 		$seen = array();
 		$out  = array();
 
 		foreach ( $sightings as $sighting ) {
 			$key = (string) ( $sighting['script_key'] ?? '' );
+			$raw = isset( $sighting['inline_raw_hash'] ) ? (string) $sighting['inline_raw_hash'] : '';
+
+			unset( $sighting['inline_raw_hash'] );
 
 			if ( isset( $seen[ $key ] ) ) {
-				continue;
+				$fingerprint  = isset( $sighting['inline_fingerprint'] ) ? (string) $sighting['inline_fingerprint'] : '';
+				$content_key  = Url_Normaliser::script_key( null, $fingerprint );
+				$handle_keyed = '' !== $fingerprint && $key !== $content_key;
+
+				if ( ! $handle_keyed || '' === $raw || $seen[ $key ] === $raw ) {
+					continue;
+				}
+
+				$sighting['script_key']  = $content_key;
+				$sighting['handle']      = null;
+				$sighting['attribution'] = Attribution::attribute( null, $home );
+				$key                     = $content_key;
+
+				if ( isset( $seen[ $key ] ) ) {
+					continue;
+				}
 			}
 
-			$seen[ $key ] = true;
+			$seen[ $key ] = $raw;
 			$out[]        = $sighting;
 		}
 
@@ -1247,67 +1643,107 @@ class Server_Capture {
 	}
 
 	/**
-	 * Record this request's monitored response headers.
+	 * Record this request's monitored response headers, where this request
+	 * is the only view of them there is.
 	 *
-	 * When this request set its own `Cache-Control` and `Referrer-Policy`
-	 * - full mode, and only if headers had not already been sent - those
-	 * two are ours, not the site's, so observing them verbatim would flip
-	 * the baseline back and forth between scans and real pageviews. Each is
-	 * replaced with the value already stored for this page (producing no
-	 * diff at all, so `Headers::observe()` returns at its transition gate),
-	 * or, when this page has no rows yet, left out of the first baseline
-	 * entirely: a page reached only by scans still gets a baseline of every
-	 * header the site itself sent, and the two we wrote simply are not part
-	 * of it until a response we did not touch supplies them.
+	 * `headers_list()` holds only the headers PHP set. Whatever the web
+	 * server, a proxy or a CDN adds or rewrites - HSTS and CSP very often -
+	 * is not in it, so it is not what a shopper's browser receives. Every
+	 * page a scan can fetch therefore gets its header evidence from the
+	 * scan's own untouched HTTP response (`Scanner::observe_probe_headers()`)
+	 * and nothing is recorded here: two sources that disagree about a
+	 * server-set header would flip it between "present" and "removed" on
+	 * every scan and every pageview.
 	 *
-	 * A logged-in passive pageview is skipped outright: a logged-in pageview
-	 * carries WordPress's own `no-store` cache-control, which is not what
-	 * shoppers receive, so observing it would record drift no customer ever
-	 * saw.
+	 * A page the last scan could not reach is the exception: the order-pay
+	 * page (it needs an order), or a checkout WooCommerce redirects away
+	 * from an anonymous, empty-cart request. There a shopper's pageview is
+	 * the only view available, so it is used - but a header missing from
+	 * `headers_list()` is carried forward at its stored value rather than
+	 * read as removed, since its absence proves nothing. Only a logged-out
+	 * pageview counts: a logged-in one carries WordPress's own `no-store`
+	 * cache-control, which is not what shoppers receive. Full mode (an
+	 * administrator's "Open & capture") is logged in by definition and
+	 * sets two of these headers itself.
 	 *
 	 * @param string $key Page key.
 	 */
 	private function observe_headers( string $key ): void {
-		if ( 'passive' === $this->mode && is_user_logged_in() ) {
+		if ( 'passive' !== $this->mode || is_user_logged_in() || self::scan_reaches( $key ) ) {
 			return;
 		}
 
-		$current = Headers::extract( headers_list() );
-
-		if ( ! $this->headers_mutated ) {
-			// Nothing here is ours, so the two headers we would otherwise have
-			// written are adoptable: if this page was first baselined by a
-			// scan they have no row yet, and this is their first sighting, not
-			// drift.
-			$this->note_header_write( Headers::observe( $key, $current, self::MUTATED_HEADERS ) );
-
-			return;
-		}
-
+		$source   = $this->header_source ?? 'headers_list';
 		$existing = Headers::for_page( $key );
-
-		if ( empty( $existing ) ) {
-			$this->note_header_write( Headers::observe( $key, Headers::without( $current, self::MUTATED_HEADERS ), array(), $existing ) );
-
-			return;
-		}
-
-		$stored = array();
-		foreach ( $existing as $row ) {
-			if ( null !== $row['current_value'] ) {
-				$stored[ $row['header_name'] ] = $row['current_value'];
-			}
-		}
-
-		foreach ( self::MUTATED_HEADERS as $name ) {
-			if ( array_key_exists( $name, $stored ) ) {
-				$current[ $name ] = $stored[ $name ];
-			} else {
-				unset( $current[ $name ] );
-			}
-		}
+		$current  = Headers::fill_absent( Headers::extract( (array) call_user_func( $source ) ), $existing );
 
 		$this->note_header_write( Headers::observe( $key, $current, array(), $existing ) );
+	}
+
+	/**
+	 * The URL a page's relative script URLs resolve against: its first
+	 * `<base href>` resolved against the page URL, else the page URL, else
+	 * the home URL.
+	 *
+	 * @param string|null $page_url  URL the page was served at.
+	 * @param string|null $base_href The page's first `<base href>`, if any.
+	 * @param string      $home      Home URL.
+	 * @return string
+	 */
+	private static function document_base( ?string $page_url, ?string $base_href, string $home ): string {
+		$document = null !== $page_url && '' !== trim( $page_url ) ? Url_Normaliser::normalise( $page_url, $home ) : null;
+		$document = $document ?? $home;
+
+		if ( null !== $base_href && '' !== trim( $base_href ) ) {
+			$resolved = Url_Normaliser::normalise( $base_href, $home, $document );
+
+			if ( null !== $resolved ) {
+				return $resolved;
+			}
+		}
+
+		return $document;
+	}
+
+	/**
+	 * The URL this request was served at, for resolving the page's relative
+	 * script URLs: the home URL's scheme, host and port, followed by the
+	 * request path and query. Null outside a web request.
+	 *
+	 * The request line is never read as a URL on its own: a request for
+	 * `//js.stripe.com/?page_id=5` is a path on this site, and read alone it
+	 * would resolve every relative src on the page against js.stripe.com.
+	 * The Host header is not used either - it is whatever the client sent.
+	 *
+	 * @return string|null
+	 */
+	private static function request_url(): ?string {
+		if ( ! isset( $_SERVER['REQUEST_URI'] ) ) {
+			return null;
+		}
+
+		$uri    = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+		$origin = Url_Normaliser::origin( home_url( '/' ) );
+
+		if ( '' === $uri || '/' !== $uri[0] || null === $origin ) {
+			return null;
+		}
+
+		return $origin . $uri;
+	}
+
+	/**
+	 * Whether the last scan fetched this page itself, and so recorded its
+	 * headers from the response a browser gets.
+	 *
+	 * @param string $key Page key.
+	 * @return bool
+	 */
+	private static function scan_reaches( string $key ): bool {
+		$summary = get_option( Scanner::LAST_SCAN_OPTION, array() );
+		$status  = is_array( $summary ) && isset( $summary['keys'][ $key ]['status'] ) ? (string) $summary['keys'][ $key ]['status'] : '';
+
+		return in_array( $status, array( 'captured', 'parsed' ), true );
 	}
 
 	/**

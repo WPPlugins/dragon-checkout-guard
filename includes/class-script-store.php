@@ -213,13 +213,30 @@ class Script_Store {
 				$old_fingerprint = ( null === $stored_raw || '' === $stored_raw ) ? null : (string) $stored_raw;
 
 				if ( '' !== $new_fingerprint && $old_fingerprint !== $new_fingerprint ) {
-					$noted = self::note_inline_fingerprint( $id, $old_fingerprint, $new_fingerprint, (string) ( $s['inline_preview'] ?? '' ) );
+					// A row fingerprinted before 1.0.7 holds the old form,
+					// which ignored every string literal, so it cannot say
+					// whether a URL in the block changed since it was
+					// reviewed. Nothing reviewed rests on a `new` row, so
+					// that one is re-baselined quietly; any other is flagged
+					// as a change for a person to look at again.
+					$legacy   = (string) ( $s['inline_legacy_fingerprint'] ?? '' );
+					$upgraded = null !== $old_fingerprint && '' !== $legacy && $old_fingerprint === $legacy;
+					$quiet    = $upgraded && 'new' === (string) ( $existing['status'] ?? '' );
+					$previous = $quiet ? null : $old_fingerprint;
+
+					$noted = self::note_inline_fingerprint(
+						$id,
+						$previous,
+						$new_fingerprint,
+						(string) ( $s['inline_preview'] ?? '' ),
+						$upgraded && ! $quiet ? array( 'reason' => 'fingerprint_upgrade' ) : array()
+					);
 
 					// Drift that could not be stored is not reported as
 					// drift: the row still holds the old fingerprint, so the
 					// next sighting must detect it again rather than the
 					// change being counted once and lost.
-					$fingerprint_changed = $noted && null !== $old_fingerprint;
+					$fingerprint_changed = $noted && null !== $previous;
 				}
 			}
 		}
@@ -282,6 +299,148 @@ class Script_Store {
 			'fingerprint_changed' => $fingerprint_changed,
 			'self_authorised'     => $self_authorised,
 		);
+	}
+
+	/**
+	 * Re-key, in place, the rows whose src an earlier release stored in a
+	 * form the browser-grade normaliser (1.0.7) now writes differently only
+	 * in ways that name the same URL: an explicit default port
+	 * (`https://js.stripe.com:443/v3/`), a missing path
+	 * (`https://js.stripe.com`), an upper-case or Unicode (IDN) host. Their
+	 * next sighting would otherwise open a new, unreviewed row and leave the
+	 * reviewed one behind to go stale.
+	 *
+	 * Nothing else is re-keyed. A stored src whose host an older parser
+	 * read differently from a browser (`https://evil.example\@js.stripe.com/`)
+	 * keeps its row, and the script the browser really loads is recorded
+	 * as a new, unreviewed one - an authorisation is never carried to a URL
+	 * nobody reviewed. A row whose new key is already taken is left alone.
+	 *
+	 * Idempotent: a re-keyed row already normalises to itself. Each re-key
+	 * is written with its `rekeyed` audit event in one transaction; the row
+	 * id, and so every event and ledger entry referring to it, is unchanged.
+	 *
+	 * @param string $home Site home URL.
+	 * @return int Rows re-keyed.
+	 */
+	public static function rekey_legacy_srcs( string $home ): int {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table read, once per schema upgrade.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( 'SELECT * FROM %i WHERE src IS NOT NULL', self::table() ),
+			ARRAY_A
+		);
+
+		$redacted = class_exists( __NAMESPACE__ . '\Settings' ) ? Settings::redacted_params() : array();
+		$done     = 0;
+
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$old = (string) ( $row['src'] ?? '' );
+
+			if ( '' === $old || (string) ( $row['script_key'] ?? '' ) !== Url_Normaliser::script_key( $old, null ) ) {
+				continue;
+			}
+
+			$new = self::rekeyed_src( $old, $home );
+
+			if ( null === $new ) {
+				continue;
+			}
+
+			$key = Url_Normaliser::script_key( $new, null );
+
+			if ( null !== self::find_by_key( $key ) ) {
+				continue;
+			}
+
+			$id   = (int) $row['id'];
+			$data = array(
+				'script_key'  => $key,
+				'src'         => $new,
+				'src_host'    => Url_Normaliser::host( $new ),
+				'src_display' => Url_Normaliser::display( $new, $redacted ),
+			);
+
+			$old_display = (string) ( $row['src_display'] ?? Url_Normaliser::display( $old, $redacted ) );
+
+			$ok = Events::atomic(
+				static function () use ( $wpdb, $id, $data, $old_display ): bool {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table update.
+					$updated = $wpdb->update( self::table(), $data, array( 'id' => $id ), array( '%s', '%s', '%s', '%s' ), array( '%d' ) );
+
+					if ( 1 !== $updated ) {
+						return false;
+					}
+
+					return Events::record(
+						'rekeyed',
+						$id,
+						array(
+							'old' => $old_display,
+							'new' => $data['src_display'],
+						)
+					);
+				}
+			);
+
+			if ( ! $ok ) {
+				continue;
+			}
+
+			++$done;
+
+			/**
+			 * Fires when a script row's identity key was rewritten in place
+			 * by the 1.0.7 upgrade, because its stored src now normalises to
+			 * the same URL in a canonical form. The row id is unchanged.
+			 *
+			 * @param array<string,mixed> $row         The row, with its new key and src.
+			 * @param string              $old_display The src as it was displayed before.
+			 * @param string              $new_display The src as it is displayed now.
+			 */
+			do_action( 'dragoncheckoutguard_script_rekeyed', array_merge( $row, $data ), $old_display, $data['src_display'] );
+		}
+
+		return $done;
+	}
+
+	/**
+	 * The canonical form of a stored src when it differs from the stored one
+	 * only in scheme or host case, an IDN host, an explicit default port or
+	 * a missing path; otherwise null.
+	 *
+	 * @param string $old  Stored src.
+	 * @param string $home Site home URL.
+	 * @return string|null
+	 */
+	private static function rekeyed_src( string $old, string $home ): ?string {
+		$new = Url_Normaliser::normalise( $old, $home );
+
+		if ( null === $new || $new === $old || 1 === preg_match( '/[\\\\\x00-\x20\x7F]/', $old ) ) {
+			return null;
+		}
+
+		$parts = wp_parse_url( $old );
+
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] )
+			|| isset( $parts['user'] ) || isset( $parts['pass'] ) || isset( $parts['fragment'] ) ) {
+			return null;
+		}
+
+		$scheme = strtolower( (string) $parts['scheme'] );
+		$host   = Url_Normaliser::site( 'https://' . $parts['host'] . '/' );
+		$port   = isset( $parts['port'] ) ? (int) $parts['port'] : null;
+
+		if ( ( 'http' === $scheme && 80 === $port ) || ( 'https' === $scheme && 443 === $port ) ) {
+			$port = null;
+		}
+
+		$path  = isset( $parts['path'] ) && '' !== $parts['path'] ? (string) $parts['path'] : '/';
+		$query = isset( $parts['query'] ) && '' !== $parts['query'] ? '?' . $parts['query'] : '';
+		$light = $scheme . '://' . $host . ( null !== $port ? ':' . $port : '' ) . $path . $query;
+
+		return '' !== $host && $light === $new ? $new : null;
 	}
 
 	/**
@@ -832,9 +991,12 @@ class Script_Store {
 	 * @param string|null $old_fingerprint Previously known fingerprint, or null if none was recorded yet.
 	 * @param string      $new_fingerprint New fingerprint.
 	 * @param string      $preview         New content preview, already scrubbed for display.
+	 * @param array       $detail          Extra fields for the `changed` event payload
+	 *                                     (`reason` => `fingerprint_upgrade` when the
+	 *                                     stored value was the pre-1.0.7 form).
 	 * @return bool False if the write (or, on drift, the audit insert) failed.
 	 */
-	public static function note_inline_fingerprint( int $id, ?string $old_fingerprint, string $new_fingerprint, string $preview ): bool {
+	public static function note_inline_fingerprint( int $id, ?string $old_fingerprint, string $new_fingerprint, string $preview, array $detail = array() ): bool {
 		global $wpdb;
 
 		$changed = null !== $old_fingerprint && $old_fingerprint !== $new_fingerprint;
@@ -857,7 +1019,7 @@ class Script_Store {
 		$row = null;
 
 		$ok = Events::atomic(
-			static function () use ( $wpdb, $id, $data, $formats, $old_fingerprint, $new_fingerprint, &$row ): bool {
+			static function () use ( $wpdb, $id, $data, $formats, $old_fingerprint, $new_fingerprint, $detail, &$row ): bool {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table update.
 				$updated = $wpdb->update( self::table(), $data, array( 'id' => $id ), $formats, array( '%d' ) );
 
@@ -873,10 +1035,13 @@ class Script_Store {
 				return Events::record(
 					'changed',
 					$id,
-					array(
-						'old'  => $old_fingerprint,
-						'new'  => $new_fingerprint,
-						'kind' => 'inline',
+					array_merge(
+						array(
+							'old'  => $old_fingerprint,
+							'new'  => $new_fingerprint,
+							'kind' => 'inline',
+						),
+						$detail
 					)
 				);
 			}

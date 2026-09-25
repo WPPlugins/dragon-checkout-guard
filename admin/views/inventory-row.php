@@ -312,7 +312,7 @@ foreach ( $dragoncheckoutguard_row_pages as $dragoncheckoutguard_source_types ) 
 					<ul class="dragoncheckoutguard-events">
 						<?php foreach ( $dragoncheckoutguard_events as $dragoncheckoutguard_event ) : ?>
 							<li>
-								<strong><?php echo esc_html( Admin::event_label( (string) $dragoncheckoutguard_event['event'] ) ); ?></strong>
+								<strong><?php echo esc_html( Admin::event_label( (string) $dragoncheckoutguard_event['event'], $dragoncheckoutguard_event['payload'] ?? array() ) ); ?></strong>
 								<span class="dragoncheckoutguard-muted" title="<?php echo esc_attr( Admin::absolute( (string) $dragoncheckoutguard_event['created_at'] ) ); ?>">
 									<?php echo esc_html( Admin::ago( (string) $dragoncheckoutguard_event['created_at'] ) ); ?>
 								</span>

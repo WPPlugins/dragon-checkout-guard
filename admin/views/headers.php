@@ -47,7 +47,7 @@ $dragoncheckoutguard_post = admin_url( 'admin-post.php' );
 
 	<?php if ( empty( $dragoncheckoutguard_page['rows'] ) ) : ?>
 		<p class="dragoncheckoutguard-muted">
-			<?php esc_html_e( 'No headers observed yet - capture this page once and its headers are baselined automatically.', 'dragon-checkout-guard' ); ?>
+			<?php esc_html_e( 'No headers observed yet - scan this page once and its headers are baselined automatically. A page a scan cannot reach (such as Order Pay) is baselined from the first logged-out shopper visit instead.', 'dragon-checkout-guard' ); ?>
 		</p>
 	<?php else : ?>
 		<table class="wp-list-table widefat dragoncheckoutguard-table">

@@ -22,6 +22,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Attribution {
 
 	/**
+	 * Attribution of a script whose src could not be parsed as an http(s)
+	 * URL (a `data:` URI, or a src no parser agrees on): nothing about
+	 * where it came from can be said.
+	 */
+	const UNPARSED = 'unparsed';
+
+	/**
 	 * Classify a normalised script src against the site's own directory
 	 * structure: which plugin/theme owns it, whether it's WordPress core or
 	 * an upload, or an external host entirely.
@@ -41,18 +48,23 @@ class Attribution {
 			return $owner_attribution ?? 'inline';
 		}
 
-		$src_parts  = wp_parse_url( $normalised_src );
-		$home_parts = wp_parse_url( trim( $home_url ) );
+		// Host and port as the browser parses them, so an IDN home URL
+		// matches its punycode scripts and a script on another port of the
+		// same host is not the site's own (see `Url_Normaliser::site()`).
+		$src_site  = Url_Normaliser::site( $normalised_src );
+		$home_site = Url_Normaliser::site( $home_url );
 
-		$src_host  = ( is_array( $src_parts ) && ! empty( $src_parts['host'] ) ) ? strtolower( $src_parts['host'] ) : '';
-		$home_host = ( is_array( $home_parts ) && ! empty( $home_parts['host'] ) ) ? strtolower( $home_parts['host'] ) : '';
-
-		if ( '' === $src_host || $src_host !== $home_host ) {
-			return 'external:' . $src_host;
+		if ( '' === $src_site || $src_site !== $home_site ) {
+			return 'external:' . $src_site;
 		}
 
-		$path  = ( is_array( $src_parts ) && ! empty( $src_parts['path'] ) ) ? $src_parts['path'] : '';
-		$paths = Site_Paths::map();
+		// The directory the script is really served from: `%2e%2e`, `..\`
+		// and encoded-separator (`..%2f`, `..%5c`) segments are resolved
+		// first, so a path that merely spells out `plugins/<slug>/` on its
+		// way somewhere else is not credited to it.
+		$src_path = (string) Url_Normaliser::path_of( $normalised_src );
+		$path     = '' !== $src_path ? Url_Normaliser::served_path( $src_path ) : '';
+		$paths    = Site_Paths::map();
 
 		$below = Site_Paths::remainder( $path, $paths['plugins']['path'] );
 		if ( null !== $below && preg_match( '#^/([^/]+)/#', $below, $matches ) ) {
@@ -125,10 +137,12 @@ class Attribution {
 		}
 
 		$fixed = array(
-			'core'    => __( 'WordPress Core', 'dragon-checkout-guard' ),
-			'uploads' => __( 'Uploads', 'dragon-checkout-guard' ),
-			'inline'  => __( 'Inline script', 'dragon-checkout-guard' ),
-			'site'    => __( 'Site', 'dragon-checkout-guard' ),
+			'core'     => __( 'WordPress Core', 'dragon-checkout-guard' ),
+			'uploads'  => __( 'Uploads', 'dragon-checkout-guard' ),
+			'inline'   => __( 'Inline script', 'dragon-checkout-guard' ),
+			'site'     => __( 'Site', 'dragon-checkout-guard' ),
+			// Not a place: the src could not be read as a URL at all.
+			'unparsed' => __( 'Unreadable source URL', 'dragon-checkout-guard' ),
 		);
 
 		return $fixed[ $attribution ] ?? $attribution;
