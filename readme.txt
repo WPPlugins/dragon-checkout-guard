@@ -4,7 +4,7 @@ Tags: pci dss, woocommerce, card skimming, checkout security, payment page
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.0.8
+Stable tag: 1.0.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -339,6 +339,12 @@ The WordPress.org listing icon is drawn with glyphs from Lucide (https://lucide.
 
 == Changelog ==
 
+= 1.0.9 =
+* Every admin action checks its security token and your permission itself before reading the form. The screens work as before.
+* Custom payment-page paths and redacted parameter lists are read more strictly. Percent-encoded and non-English paths keep working exactly as before.
+* Fixed: a list field sent in the wrong shape no longer saves the word "Array" as a path.
+* Fixed: uninstall deletes data only when the opt-in is clearly on (1, true, yes or on), not for a value set to "false" or "no".
+
 = 1.0.8 =
 * Scans read the Checkout page with a one-item cart held in memory for that scan only. Nothing is saved: no session, cookie, order or stock reservation. Choose the product with the dragoncheckoutguard_scan_cart_product filter.
 * The 11.6.1 check record lists each page as read, skipped, needing a signed-in customer, redirected or not read, with the number of script hashes verified. A run that could not read every page is marked Incomplete, never No change.
@@ -474,6 +480,9 @@ tab first if you want it removed instead.
 For more information, visit [Dragon Core](https://dragoncore.ltd/).
 
 == Upgrade Notice ==
+
+= 1.0.9 =
+Security checks now run inside every admin action. Payment-page matching and evidence are unchanged.
 
 = 1.0.8 =
 Scans now read Checkout on a stock WooCommerce store using a one-product cart held in memory only. The first such scan may flag server-added headers: review and accept them. Add Payment Method still needs a signed-in customer, which is not an error.

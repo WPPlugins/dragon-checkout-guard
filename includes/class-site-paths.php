@@ -15,7 +15,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * A site can rename its content directory, move plugins or uploads out of it,
  * or run WordPress from its own subdirectory, so neither the URL path nor the
  * directory is ever assumed: both are read from WordPress. The directory
- * constants are used only where core offers no function for the same value.
+ * constants are used only where core offers no function for the same value,
+ * and only in `map()`. The map is read-only: it turns a script URL this site
+ * serves into the file behind it, so the file can be hashed for the tamper
+ * check; nothing is ever written to these directories.
  */
 class Site_Paths {
 

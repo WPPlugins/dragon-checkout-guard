@@ -38,7 +38,7 @@ $dragoncheckoutguard_filters = array(
 $dragoncheckoutguard_redacted = Settings::redacted_params();
 
 // GET exports, so the nonce travels as `_wpnonce` for the
-// `check_admin_referer()` in `Admin_Actions::guard()`. The report opens in a
+// `check_admin_referer()` in each export handler. The report opens in a
 // new tab: it is a standalone document meant for the browser's print dialog,
 // not another admin screen.
 $dragoncheckoutguard_export_inventory = wp_nonce_url(

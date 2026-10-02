@@ -180,14 +180,15 @@ class Scope {
 			if ( is_array( $custom_paths ) && ! empty( $custom_paths ) ) {
 				$home_path = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
 
-				// Control characters only. `sanitize_text_field()` removes
-				// percent-encoded octets, which would mangle the request
-				// path the same way it used to mangle the stored one, so a
-				// page whose path carries any would be matched on a string
-				// neither side can serve. What survives is only ever
+				// `esc_url_raw()`, not `sanitize_text_field()`: the latter
+				// removes percent-encoded octets, which would mangle the
+				// request path the same way it used to mangle the stored
+				// one, so a page whose path carries any would be matched on
+				// a string neither side can serve. `esc_url_raw()` keeps
+				// every character a browser sends in a request path and
+				// drops control characters. What survives is only ever
 				// compared with the configured paths, never emitted.
-				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Control characters stripped below; the value is only compared against the configured paths.
-				$request_uri = (string) preg_replace( '/[\x00-\x1F\x7F]/', '', (string) wp_unslash( $_SERVER['REQUEST_URI'] ) );
+				$request_uri = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
 
 				$request_path = self::strip_home_path( $request_uri, $home_path );
 				$key          = self::match_custom( $request_path, $custom_paths );

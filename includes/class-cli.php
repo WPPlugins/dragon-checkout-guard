@@ -80,7 +80,7 @@ class CLI {
 		// sanitize_key() would strip the ':' out of a custom:<sha1> key - the
 		// allowlist intersection Scanner::run() does against Scope::enabled_keys()
 		// is what makes the value safe, same reasoning as
-		// Admin_Actions::posted_page_key().
+		// Admin_Actions::allowed_page_key().
 		$keys = '' !== $page ? array( sanitize_text_field( (string) $page ) ) : array();
 
 		$summary = Scanner::run( $keys, 'cli' );
@@ -550,7 +550,7 @@ class CLI {
 		if ( '' !== $page ) {
 			// sanitize_key() would strip the ':' out of a custom:<sha1> key, so
 			// the allowlist check below is what makes the value safe - same
-			// reasoning as scan()/Admin_Actions::posted_page_key().
+			// reasoning as scan()/Admin_Actions::allowed_page_key().
 			$page_key = sanitize_text_field( $page );
 
 			if ( ! isset( Scope::page_keys()[ $page_key ] ) ) {

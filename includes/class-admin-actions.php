@@ -18,14 +18,25 @@ if ( ! defined( 'ABSPATH' ) ) {
  * redirect back to the screen with a `notice` **code** - never a message -
  * in the query string, so nothing attacker-influenced is ever reflected.
  */
-// Every handler below calls guard() - check_admin_referer() plus
-// manage_options - as its first statement, and the private posted_*()
-// readers are only ever reached from a guarded handler. PHPCS cannot follow
-// a nonce check across a function boundary, so the sniff is disabled for
-// this file and re-enabled at the end of it.
-// phpcs:disable WordPress.Security.NonceVerification.Missing
-
 class Admin_Actions {
+
+	/**
+	 * The list-view fields a form posts back alongside its action, so the
+	 * admin returns to the view they acted from.
+	 */
+	private const LIST_FIELDS = array(
+		'tab'    => '',
+		'status' => '',
+		's'      => '',
+		'paged'  => '',
+	);
+
+	/**
+	 * A list textarea with no markup in it. No path or query-parameter name
+	 * contains `<` or `>`, and a tag stripper would treat an unclosed `<`
+	 * as running to the end of the textarea, dropping every later line.
+	 */
+	public const NO_MARKUP = '/^[^<>]*$/D';
 
 	/**
 	 * Register the action handlers.
@@ -62,33 +73,50 @@ class Admin_Actions {
 	 * Authorise one script, or every checked script in a bulk submission.
 	 */
 	public static function handle_authorise(): void {
-		self::guard( 'authorise' );
+		check_admin_referer( 'dragoncheckoutguard_authorise' );
 
-		$ids = self::posted_ids();
-
-		if ( empty( $ids ) ) {
-			self::redirect( 'nothing_selected' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
 		}
 
-		$fields = self::posted_authorise_fields();
+		$back  = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
+		$ids   = self::ids(
+			isset( $_POST['ids'] ) && is_array( $_POST['ids'] ) ? map_deep( wp_unslash( $_POST['ids'] ), 'absint' ) : array(),
+			isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0
+		);
+		$shown = self::shown( isset( $_POST['shown'] ) && is_array( $_POST['shown'] ) ? map_deep( wp_unslash( $_POST['shown'] ), 'sanitize_text_field' ) : array() );
+
+		if ( empty( $ids ) ) {
+			self::redirect( $back, 'nothing_selected' );
+		}
+
+		$fields = self::authorise_fields(
+			array(
+				'justification'    => isset( $_POST['justification'] ) ? sanitize_textarea_field( wp_unslash( $_POST['justification'] ) ) : '',
+				'owner'            => isset( $_POST['owner'] ) ? sanitize_text_field( wp_unslash( $_POST['owner'] ) ) : '',
+				'business_purpose' => isset( $_POST['business_purpose'] ) ? sanitize_textarea_field( wp_unslash( $_POST['business_purpose'] ) ) : '',
+				'provider'         => isset( $_POST['provider'] ) ? sanitize_text_field( wp_unslash( $_POST['provider'] ) ) : '',
+				'integrity_method' => isset( $_POST['integrity_method'] ) ? sanitize_key( wp_unslash( $_POST['integrity_method'] ) ) : '',
+				'review_due_at'    => isset( $_POST['review_due_at'] ) ? sanitize_text_field( wp_unslash( $_POST['review_due_at'] ) ) : '',
+			)
+		);
 
 		// A date that is not a date must not be quietly replaced with the
 		// +12 months default: the admin would be shown "authorised" and a
 		// review date they never chose, and the row is the evidence.
 		if ( false === $fields ) {
-			self::redirect( 'review_date_invalid' );
+			self::redirect( $back, 'review_date_invalid' );
 		}
 
 		if ( strlen( trim( (string) $fields['justification'] ) ) < 5 ) {
-			self::redirect( 'justification_short' );
+			self::redirect( $back, 'justification_short' );
 		}
 
 		if ( ! in_array( $fields['integrity_method'], Script_Store::INTEGRITY_METHODS, true ) ) {
-			self::redirect( 'method_invalid' );
+			self::redirect( $back, 'method_invalid' );
 		}
 
 		$user_id = get_current_user_id();
-		$shown   = self::posted_shown();
 		$done    = 0;
 		$failed  = 0;
 		$stale   = 0;
@@ -120,23 +148,20 @@ class Admin_Actions {
 			$args['failed'] = $failed + $stale;
 		}
 
-		self::redirect( self::authorise_notice( $done, $failed, $stale ), $args );
+		self::redirect( $back, self::authorise_notice( $done, $failed, $stale ), $args );
 	}
 
 	/**
 	 * The content each posted row showed when its form was drawn: the
-	 * `shown[<id>]` fields, id => `Script_Store::shown_value()`.
+	 * `shown[<id>]` fields, id => `Script_Store::shown_value()`. Pure.
 	 *
+	 * @param array<mixed,mixed> $posted The posted `shown` array, unslashed and sanitized.
 	 * @return array<int,string>
 	 */
-	private static function posted_shown(): array {
-		if ( ! isset( $_POST['shown'] ) || ! is_array( $_POST['shown'] ) ) {
-			return array();
-		}
-
+	private static function shown( array $posted ): array {
 		$shown = array();
 
-		foreach ( wp_unslash( $_POST['shown'] ) as $raw_id => $raw_value ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each key is cast with absint() and each value is held to a hex pattern below.
+		foreach ( $posted as $raw_id => $raw_value ) {
 			$id    = absint( $raw_id );
 			$value = is_string( $raw_value ) ? strtolower( trim( $raw_value ) ) : '';
 
@@ -190,33 +215,51 @@ class Admin_Actions {
 	 * Revoke a script's authorisation.
 	 */
 	public static function handle_revoke(): void {
-		self::guard( 'revoke' );
+		check_admin_referer( 'dragoncheckoutguard_revoke' );
 
-		$id = self::posted_id();
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
 
-		self::redirect( self::row_notice( $id > 0 ? Script_Store::revoke( $id, get_current_user_id() ) : null, 'revoked' ) );
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
+
+		$id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
+
+		self::redirect( $back, self::row_notice( $id > 0 ? Script_Store::revoke( $id, get_current_user_id() ) : null, 'revoked' ) );
 	}
 
 	/**
 	 * Ignore a script.
 	 */
 	public static function handle_ignore(): void {
-		self::guard( 'ignore' );
+		check_admin_referer( 'dragoncheckoutguard_ignore' );
 
-		$id = self::posted_id();
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
 
-		self::redirect( self::row_notice( $id > 0 ? Script_Store::ignore( $id, get_current_user_id() ) : null, 'ignored' ) );
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
+
+		$id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
+
+		self::redirect( $back, self::row_notice( $id > 0 ? Script_Store::ignore( $id, get_current_user_id() ) : null, 'ignored' ) );
 	}
 
 	/**
 	 * Return an ignored script to the review queue.
 	 */
 	public static function handle_unignore(): void {
-		self::guard( 'unignore' );
+		check_admin_referer( 'dragoncheckoutguard_unignore' );
 
-		$id = self::posted_id();
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
 
-		self::redirect( self::row_notice( $id > 0 ? Script_Store::unignore( $id, get_current_user_id() ) : null, 'unignored' ) );
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
+
+		$id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
+
+		self::redirect( $back, self::row_notice( $id > 0 ? Script_Store::unignore( $id, get_current_user_id() ) : null, 'unignored' ) );
 	}
 
 	/**
@@ -247,12 +290,18 @@ class Admin_Actions {
 	 * Promote a browser observation into the inventory.
 	 */
 	public static function handle_confirm_obs(): void {
-		self::guard( 'confirm_obs' );
+		check_admin_referer( 'dragoncheckoutguard_confirm_obs' );
 
-		$id = self::posted_id();
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
+
+		$id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
 
 		if ( $id < 1 ) {
-			self::redirect( 'not_found', array( 'status' => 'browser' ) );
+			self::redirect( $back, 'not_found', array( 'status' => 'browser' ) );
 		}
 
 		$result = Observations::confirm( $id, get_current_user_id() );
@@ -270,29 +319,35 @@ class Admin_Actions {
 
 			$code = $codes[ $result->get_error_code() ] ?? 'not_found';
 
-			self::redirect( $code, array( 'status' => 'browser' ) );
+			self::redirect( $back, $code, array( 'status' => 'browser' ) );
 		}
 
-		self::redirect( null === $result ? 'not_found' : 'confirmed', array( 'status' => 'browser' ) );
+		self::redirect( $back, null === $result ? 'not_found' : 'confirmed', array( 'status' => 'browser' ) );
 	}
 
 	/**
 	 * Dismiss a browser observation.
 	 */
 	public static function handle_dismiss_obs(): void {
-		self::guard( 'dismiss_obs' );
+		check_admin_referer( 'dragoncheckoutguard_dismiss_obs' );
 
-		$id = self::posted_id();
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
+
+		$id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
 
 		if ( $id < 1 ) {
-			self::redirect( 'not_found', array( 'status' => 'browser' ) );
+			self::redirect( $back, 'not_found', array( 'status' => 'browser' ) );
 		}
 
 		// A confirmed observation is never dismissed: it is the audit link
 		// into the script registry, so the store refuses and the admin is
 		// told nothing happened rather than shown a success for a row that
 		// is still there.
-		self::redirect( self::dismiss_notice( Observations::dismiss_outcome( $id ) ), array( 'status' => 'browser' ) );
+		self::redirect( $back, self::dismiss_notice( Observations::dismiss_outcome( $id ) ), array( 'status' => 'browser' ) );
 	}
 
 	/**
@@ -321,20 +376,27 @@ class Admin_Actions {
 	 * remedy at all. Confirmed observations are never touched.
 	 */
 	public static function handle_dismiss_all_obs(): void {
-		self::guard( 'dismiss_all_obs' );
+		check_admin_referer( 'dragoncheckoutguard_dismiss_all_obs' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
 
 		// Every known page key, not just the enabled ones: observations
 		// outlive a page leaving scope, and those are the rows most in need
 		// of clearing. A missing or unknown key means every page.
-		$page_key = self::posted_page_key( Scope::page_keys() );
+		$page_key = self::allowed_page_key( isset( $_POST['page_key'] ) ? sanitize_text_field( wp_unslash( $_POST['page_key'] ) ) : '', Scope::page_keys() );
 
 		$deleted = Observations::dismiss_unconfirmed( $page_key );
 
 		if ( null === $deleted ) {
-			self::redirect( 'dismiss_failed', array( 'status' => 'browser' ) );
+			self::redirect( $back, 'dismiss_failed', array( 'status' => 'browser' ) );
 		}
 
 		self::redirect(
+			$back,
 			'dismissed_bulk',
 			array(
 				'status' => 'browser',
@@ -347,28 +409,48 @@ class Admin_Actions {
 	 * Accept a page's current response headers as its new baseline.
 	 */
 	public static function handle_accept_baseline(): void {
-		self::guard( 'accept_baseline' );
+		check_admin_referer( 'dragoncheckoutguard_accept_baseline' );
 
-		$page_key = self::posted_page_key( Scope::page_keys() );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
+
+		$page_key = self::allowed_page_key( isset( $_POST['page_key'] ) ? sanitize_text_field( wp_unslash( $_POST['page_key'] ) ) : '', Scope::page_keys() );
 
 		if ( null === $page_key ) {
-			self::redirect( 'bad_page', array( 'tab' => 'headers' ) );
+			self::redirect( $back, 'bad_page', array( 'tab' => 'headers' ) );
 		}
 
 		$accepted = Headers::accept_baseline( $page_key, get_current_user_id() );
 
 		if ( null === $accepted ) {
-			self::redirect( 'baseline_empty', array( 'tab' => 'headers' ) );
+			self::redirect( $back, 'baseline_empty', array( 'tab' => 'headers' ) );
 		}
 
-		self::redirect( $accepted ? 'baseline_accepted' : 'baseline_failed', array( 'tab' => 'headers' ) );
+		self::redirect( $back, $accepted ? 'baseline_accepted' : 'baseline_failed', array( 'tab' => 'headers' ) );
 	}
 
 	/**
 	 * Save the settings form, optionally rotating the collector token.
 	 */
 	public static function handle_save_settings(): void {
-		self::guard( 'save_settings' );
+		check_admin_referer( 'dragoncheckoutguard_save_settings' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
+
+		// The paths textarea is taken byte for byte or not at all: false
+		// when it holds markup, which `Settings::validate()` would refuse on
+		// whichever line carried it. A text sanitizer would strip the
+		// percent-encoded octets a path is made of.
+		$typed_paths = isset( $_POST['custom_paths'] ) && is_string( $_POST['custom_paths'] )
+			? filter_var( wp_unslash( $_POST['custom_paths'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => self::NO_MARKUP ) ) )
+			: '';
 
 		$raw = array(
 			'scope_checkout'           => ! empty( $_POST['scope_checkout'] ),
@@ -383,11 +465,25 @@ class Admin_Actions {
 			// submits: a string here would be dropped and silently wipe the
 			// stored list.
 			// A comma is a legal path character, so paths split on newlines only.
-			'custom_paths'             => self::posted_lines( 'custom_paths', false ),
-			'redacted_params'          => self::posted_lines( 'redacted_params' ),
+			'custom_paths'             => is_string( $typed_paths ) ? self::lines( $typed_paths, false ) : array(),
+			// Each parameter name is keyed on its own line, exactly as
+			// `Settings::validate()` keys it, so nothing on one line can
+			// reach another.
+			'redacted_params'          => isset( $_POST['redacted_params'] ) && is_string( $_POST['redacted_params'] )
+				? self::lines( implode( "\n", map_deep( (array) preg_split( '/[\r\n,]+/', (string) filter_var( wp_unslash( $_POST['redacted_params'] ), FILTER_UNSAFE_RAW ) ), 'sanitize_key' ) ) )
+				: array(),
 		);
 
 		$validated = Settings::validate( $raw );
+
+		if ( false === $typed_paths ) {
+			$validated['rejected']['custom_paths']        = 'invalid_path';
+			$validated['rejected_values']['custom_paths'] = '';
+
+			// The draft shows the stored paths: the typed ones could not
+			// be read without rewriting them.
+			unset( $raw['custom_paths'] );
+		}
 
 		// Nothing is saved when a field was refused: a partial save would
 		// store the rest under a notice about the one that failed, and the
@@ -408,6 +504,7 @@ class Admin_Actions {
 			Settings::stash_rejected( $validated['rejected_values'], get_current_user_id() );
 
 			self::redirect(
+				$back,
 				'settings_rejected',
 				array(
 					'tab'    => 'settings',
@@ -419,7 +516,7 @@ class Admin_Actions {
 		$clean = $validated['clean'];
 
 		if ( ! Settings::save( $clean ) ) {
-			self::redirect( 'settings_save_failed', array( 'tab' => 'settings' ) );
+			self::redirect( $back, 'settings_save_failed', array( 'tab' => 'settings' ) );
 		}
 
 		$rotated = ! empty( $_POST['rotate_token'] );
@@ -439,7 +536,7 @@ class Admin_Actions {
 			// values that are already in force and say nothing about the
 			// token they asked for.
 			if ( (string) get_option( Installer::TOKEN_OPTION, '' ) !== $token ) {
-				self::redirect( 'token_rotate_failed', array( 'tab' => 'settings' ) );
+				self::redirect( $back, 'token_rotate_failed', array( 'tab' => 'settings' ) );
 			}
 		}
 
@@ -476,7 +573,7 @@ class Admin_Actions {
 			$args['fields'] = implode( ',', array_keys( $validated['adjusted'] ) );
 		}
 
-		self::redirect( self::settings_notice( $rotated, $validated['adjusted'] ), $args );
+		self::redirect( $back, self::settings_notice( $rotated, $validated['adjusted'] ), $args );
 	}
 
 	/**
@@ -511,7 +608,13 @@ class Admin_Actions {
 	 * as the answers behind it.
 	 */
 	public static function handle_save_saq(): void {
-		self::guard( 'save_saq' );
+		check_admin_referer( 'dragoncheckoutguard_save_saq' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
 
 		$answers = array();
 
@@ -541,14 +644,14 @@ class Admin_Actions {
 		$stored = Saq_Guide::saved();
 
 		if ( null === $stored || $stored['answers'] !== $answers ) {
-			self::redirect( 'saq_save_failed', array( 'tab' => 'saq' ) );
+			self::redirect( $back, 'saq_save_failed', array( 'tab' => 'saq' ) );
 		}
 
 		// Deliberately no event row: the option carries who answered and
 		// when, which is the whole of the record, and an events table that
 		// grew a type outside `Events::PRUNABLE_EVENTS` would keep every
 		// revision of it for ever.
-		self::redirect( 'saq_saved', array( 'tab' => 'saq' ) );
+		self::redirect( $back, 'saq_saved', array( 'tab' => 'saq' ) );
 	}
 
 	/**
@@ -560,18 +663,24 @@ class Admin_Actions {
 	 * single-use token we then can't use would burn it for nothing.
 	 */
 	public static function handle_arm_capture(): void {
-		self::guard( 'arm_capture' );
+		check_admin_referer( 'dragoncheckoutguard_arm_capture' );
 
-		$page_key = self::posted_page_key( Scope::enabled_keys() );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
+
+		$page_key = self::allowed_page_key( isset( $_POST['page_key'] ) ? sanitize_text_field( wp_unslash( $_POST['page_key'] ) ) : '', Scope::enabled_keys() );
 
 		if ( null === $page_key ) {
-			self::redirect( 'bad_page', array( 'tab' => 'pages' ) );
+			self::redirect( $back, 'bad_page', array( 'tab' => 'pages' ) );
 		}
 
 		$url = Scope::url_for( $page_key );
 
 		if ( ! is_string( $url ) || '' === $url ) {
-			self::redirect( 'no_url', array( 'tab' => 'pages' ) );
+			self::redirect( $back, 'no_url', array( 'tab' => 'pages' ) );
 		}
 
 		$token = Capture_Token::mint( 'admin', $page_key );
@@ -588,7 +697,13 @@ class Admin_Actions {
 	 * page and can outlive an admin request.
 	 */
 	public static function handle_scan_now(): void {
-		self::guard( 'scan_now' );
+		check_admin_referer( 'dragoncheckoutguard_scan_now' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
 
 		$already_queued = false !== wp_next_scheduled( Cron::RUN_SCAN_HOOK );
 		$scheduled      = false;
@@ -608,7 +723,7 @@ class Admin_Actions {
 
 		// The queued time travels with the redirect so the progress poll can
 		// recognise this scan finishing even if it never sees it running.
-		self::redirect( $notice, 'scan_not_queued' === $notice ? array() : array( 'queued' => time() ) );
+		self::redirect( $back, $notice, 'scan_not_queued' === $notice ? array() : array( 'queued' => time() ) );
 	}
 
 	/**
@@ -647,7 +762,11 @@ class Admin_Actions {
 	 * on this site's payment pages and why each script is allowed to.
 	 */
 	public static function handle_export_inventory(): void {
-		self::guard( 'export_inventory' );
+		check_admin_referer( 'dragoncheckoutguard_export_inventory' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
 
 		$inventory = Export::inventory( true );
 		$rows      = $inventory['rows'];
@@ -671,9 +790,12 @@ class Admin_Actions {
 	 * checked, when, and what each check found.
 	 */
 	public static function handle_export_evidence(): void {
-		self::guard( 'export_evidence' );
+		check_admin_referer( 'dragoncheckoutguard_export_evidence' );
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- guard() above check_admin_referer()'d this request; PHPCS cannot follow that across the call.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
 		$format = isset( $_GET['format'] ) ? sanitize_key( wp_unslash( $_GET['format'] ) ) : 'csv';
 
 		$evidence = Export::evidence();
@@ -926,27 +1048,22 @@ class Admin_Actions {
 	}
 
 	/**
-	 * Nonce + capability gate shared by every handler.
-	 *
-	 * @param string $action Action suffix, e.g. `authorise`.
+	 * Stop a request whose user lacks `manage_options`.
 	 */
-	private static function guard( string $action ): void {
-		check_admin_referer( 'dragoncheckoutguard_' . $action );
-
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to do that.', 'dragon-checkout-guard' ) );
-		}
+	private static function deny(): void {
+		wp_die( esc_html__( 'You do not have permission to do that.', 'dragon-checkout-guard' ) );
 	}
 
 	/**
 	 * Redirect back to the admin screen with a notice code, preserving the
 	 * list filters the form carried.
 	 *
+	 * @param array<string,string|int> $back   The list state the form carried (see `list_state()`).
 	 * @param string                   $notice Notice code (see `Admin::notice_messages()`).
 	 * @param array<string,string|int> $args   Extra query args; `tab` and `status` override the posted ones.
 	 */
-	private static function redirect( string $notice, array $args = array() ): void {
-		$query = array_merge( self::posted_list_state(), $args, array( 'notice' => $notice ) );
+	private static function redirect( array $back, string $notice, array $args = array() ): void {
+		$query = array_merge( $back, $args, array( 'notice' => $notice ) );
 
 		wp_safe_redirect( Admin::url( $query ) );
 		exit;
@@ -954,41 +1071,37 @@ class Admin_Actions {
 
 	/**
 	 * The list state (tab, filter, search, page) the submitting form carried,
-	 * so an action returns the admin to the view they acted from.
+	 * so an action returns the admin to the view they acted from. Pure apart
+	 * from the tab list.
 	 *
-	 * Nonce-checked already by `guard()`.
-	 *
+	 * @param array<string,mixed> $posted The posted `LIST_FIELDS`, unslashed and sanitized.
 	 * @return array<string,string|int>
 	 */
-	private static function posted_list_state(): array {
+	private static function list_state( array $posted ): array {
 		$state = array( 'tab' => 'inventory' );
 
-		if ( isset( $_POST['tab'] ) ) {
-			$tab = sanitize_key( wp_unslash( $_POST['tab'] ) );
+		if ( isset( $posted['tab'] ) ) {
+			$tab = sanitize_key( $posted['tab'] );
 
 			if ( isset( Admin::tabs()[ $tab ] ) ) {
 				$state['tab'] = $tab;
 			}
 		}
 
-		if ( isset( $_POST['status'] ) ) {
-			$status = sanitize_key( wp_unslash( $_POST['status'] ) );
+		if ( isset( $posted['status'] ) ) {
+			$status = sanitize_key( $posted['status'] );
 
 			if ( in_array( $status, array( 'new', 'authorised', 'ignored', 'changed', 'browser' ), true ) ) {
 				$state['status'] = $status;
 			}
 		}
 
-		if ( isset( $_POST['s'] ) ) {
-			$search = sanitize_text_field( wp_unslash( $_POST['s'] ) );
-
-			if ( '' !== $search ) {
-				$state['s'] = $search;
-			}
+		if ( isset( $posted['s'] ) && is_string( $posted['s'] ) && '' !== $posted['s'] ) {
+			$state['s'] = $posted['s'];
 		}
 
-		if ( isset( $_POST['paged'] ) ) {
-			$paged = absint( wp_unslash( $_POST['paged'] ) );
+		if ( isset( $posted['paged'] ) ) {
+			$paged = absint( $posted['paged'] );
 
 			if ( $paged > 1 ) {
 				$state['paged'] = $paged;
@@ -999,34 +1112,21 @@ class Admin_Actions {
 	}
 
 	/**
-	 * The single `id` a row action posted.
-	 *
-	 * @return int
-	 */
-	private static function posted_id(): int {
-		return isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
-	}
-
-	/**
 	 * Every id a submission carried: the bulk `ids[]` list, or the single
-	 * `id` of a row form.
+	 * `id` of a row form. Pure.
 	 *
+	 * @param array<mixed,mixed> $bulk   The posted `ids` list, each item already through `absint()`.
+	 * @param int                $single The posted single `id`, or 0.
 	 * @return array<int,int>
 	 */
-	private static function posted_ids(): array {
+	private static function ids( array $bulk, int $single ): array {
 		$ids = array();
 
-		if ( isset( $_POST['ids'] ) && is_array( $_POST['ids'] ) ) {
-			foreach ( wp_unslash( $_POST['ids'] ) as $raw_id ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each item is cast with absint() immediately below.
-				$id = absint( $raw_id );
-
-				if ( $id > 0 ) {
-					$ids[] = $id;
-				}
+		foreach ( $bulk as $id ) {
+			if ( is_int( $id ) && $id > 0 ) {
+				$ids[] = $id;
 			}
 		}
-
-		$single = self::posted_id();
 
 		if ( $single > 0 ) {
 			$ids[] = $single;
@@ -1037,17 +1137,18 @@ class Admin_Actions {
 
 	/**
 	 * The authorisation fields a form posted, or false when the review date
-	 * was given and is not a real `Y-m-d` date.
+	 * was given and is not a real `Y-m-d` date. Pure.
 	 *
 	 * An empty date is fine and stays empty - the store defaults it to
 	 * +12 months. A typed one that is malformed (or a calendar impossibility
 	 * like `2026-02-30`, which passes the pattern but no MySQL `datetime`
 	 * column) is refused rather than silently swapped for the default.
 	 *
+	 * @param array<string,string> $fields The posted fields, unslashed and sanitized.
 	 * @return array<string,string>|false
 	 */
-	private static function posted_authorise_fields() {
-		$review_due_at = isset( $_POST['review_due_at'] ) ? sanitize_text_field( wp_unslash( $_POST['review_due_at'] ) ) : '';
+	private static function authorise_fields( array $fields ) {
+		$review_due_at = (string) ( $fields['review_due_at'] ?? '' );
 
 		if ( '' !== $review_due_at ) {
 			if ( 1 !== preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $review_due_at, $parts ) ) {
@@ -1059,56 +1160,33 @@ class Admin_Actions {
 			}
 		}
 
-		return array(
-			'justification'    => isset( $_POST['justification'] ) ? sanitize_textarea_field( wp_unslash( $_POST['justification'] ) ) : '',
-			'owner'            => isset( $_POST['owner'] ) ? sanitize_text_field( wp_unslash( $_POST['owner'] ) ) : '',
-			'business_purpose' => isset( $_POST['business_purpose'] ) ? sanitize_textarea_field( wp_unslash( $_POST['business_purpose'] ) ) : '',
-			'provider'         => isset( $_POST['provider'] ) ? sanitize_text_field( wp_unslash( $_POST['provider'] ) ) : '',
-			'integrity_method' => isset( $_POST['integrity_method'] ) ? sanitize_key( wp_unslash( $_POST['integrity_method'] ) ) : '',
-			'review_due_at'    => $review_due_at,
-		);
+		return $fields;
 	}
 
 	/**
-	 * The posted `page_key`, validated against an allowlist.
+	 * A posted `page_key`, validated against an allowlist. Pure.
 	 *
-	 * `sanitize_key()` is deliberately not used: a custom page key looks
-	 * like `custom:<sha1>` and would lose its colon. The allowlist check is
-	 * what makes the value safe.
+	 * `sanitize_key()` is deliberately not used on the read: a custom page
+	 * key looks like `custom:<sha1>` and would lose its colon. The allowlist
+	 * check is what makes the value safe.
 	 *
-	 * @param array<string,string> $allowed Allowed page keys (key => label).
+	 * @param string               $page_key The posted key, unslashed and sanitized.
+	 * @param array<string,string> $allowed  Allowed page keys (key => label).
 	 * @return string|null
 	 */
-	private static function posted_page_key( array $allowed ): ?string {
-		$page_key = isset( $_POST['page_key'] ) ? sanitize_text_field( wp_unslash( $_POST['page_key'] ) ) : '';
-
+	private static function allowed_page_key( string $page_key, array $allowed ): ?string {
 		return isset( $allowed[ $page_key ] ) ? $page_key : null;
-	}
-
-	/**
-	 * A textarea posted as one value per line, split into a list.
-	 *
-	 * @param string $field        Field name.
-	 * @param bool   $split_commas Whether a comma also separates values.
-	 * @return array<int,string>
-	 */
-	private static function posted_lines( string $field, bool $split_commas = true ): array {
-		if ( ! isset( $_POST[ $field ] ) ) {
-			return array();
-		}
-
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- lines() strips control characters; each field's own allowlist (Settings::CUSTOM_PATH_PATTERN, sanitize_key()) is what accepts a value.
-		return self::lines( (string) wp_unslash( $_POST[ $field ] ), $split_commas );
 	}
 
 	/**
 	 * Split a posted textarea into its values: one per line or comma,
 	 * trimmed, blanks dropped.
 	 *
-	 * Deliberately not `sanitize_textarea_field()`, which removes
-	 * percent-encoded octets: a custom payment-page path typed as
-	 * `/caisse-s%C3%A9curis%C3%A9e` would arrive as `/caisse-scurise`, a
-	 * path the site does not serve, and every scan of that page would 404.
+	 * The textarea is read with `wp_strip_all_tags()`, deliberately not
+	 * `sanitize_textarea_field()`, which removes percent-encoded octets: a
+	 * custom payment-page path typed as `/caisse-s%C3%A9curis%C3%A9e` would
+	 * arrive as `/caisse-scurise`, a path the site does not serve, and every
+	 * scan of that page would 404.
 	 * Control characters go here, and each field is then held to its own
 	 * allowlist - `Settings::CUSTOM_PATH_PATTERN` for a path,
 	 * `sanitize_key()` for a query-parameter name - both of which accept
@@ -1143,5 +1221,3 @@ class Admin_Actions {
 		return $clean;
 	}
 }
-
-// phpcs:enable WordPress.Security.NonceVerification.Missing

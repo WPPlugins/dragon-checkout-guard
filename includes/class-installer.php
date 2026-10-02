@@ -264,9 +264,7 @@ class Installer {
 			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		}
 
-		foreach ( self::tables( $wpdb->prefix, $wpdb->get_charset_collate() ) as $sql ) {
-			dbDelta( $sql );
-		}
+		dbDelta( array_values( self::tables( $wpdb->prefix, $wpdb->get_charset_collate() ) ) );
 
 		foreach ( self::table_names( $wpdb->prefix ) as $table ) {
 			if ( ! self::table_exists( $table ) ) {
