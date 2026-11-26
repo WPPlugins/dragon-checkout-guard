@@ -10,7 +10,8 @@ namespace DragonCheckoutGuard;
 
 defined( 'ABSPATH' ) || exit;
 
-$dragoncheckoutguard_settings = $dragoncheckoutguard_view['settings'];
+$dragoncheckoutguard_settings   = $dragoncheckoutguard_view['settings'];
+$dragoncheckoutguard_last_alert = $dragoncheckoutguard_view['last_alert'];
 ?>
 
 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="dragoncheckoutguard-settings">
@@ -55,6 +56,90 @@ $dragoncheckoutguard_settings = $dragoncheckoutguard_view['settings'];
 					<p class="description">
 						<?php esc_html_e( 'One path per line, e.g. /pay. A path also matches everything beneath it. Configuring a path is itself the opt-in - custom paths are always watched.', 'dragon-checkout-guard' ); ?>
 					</p>
+				</td>
+			</tr>
+		</tbody>
+	</table>
+
+	<h2 id="dragoncheckoutguard-alerts"><?php esc_html_e( 'Email alerts', 'dragon-checkout-guard' ); ?></h2>
+	<table class="form-table" role="presentation">
+		<tbody>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Change alerts', 'dragon-checkout-guard' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="alerts_enabled" value="1" <?php checked( ! empty( $dragoncheckoutguard_settings['alerts_enabled'] ) ); ?> />
+						<?php esc_html_e( 'Email the recipients below after a check that finds a new, changed or removed script, or a response header change', 'dragon-checkout-guard' ); ?>
+					</label>
+					<p class="description">
+						<?php esc_html_e( 'One email per check (the weekly scan, Scan now or WP-CLI), listing what changed since the previous check. No email is sent when nothing changed. Each check record notes whether its alert was sent.', 'dragon-checkout-guard' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row">
+					<label for="dragoncheckoutguard-alert-emails"><?php esc_html_e( 'Alert recipients', 'dragon-checkout-guard' ); ?></label>
+				</th>
+				<td>
+					<textarea id="dragoncheckoutguard-alert-emails" name="alert_emails" rows="3" class="large-text code"><?php echo esc_textarea( implode( "\n", (array) $dragoncheckoutguard_settings['alert_emails'] ) ); ?></textarea>
+					<p class="description">
+						<?php
+						if ( '' !== $dragoncheckoutguard_view['admin_email'] ) {
+							printf(
+								/* translators: %s: the site administration email address. */
+								esc_html__( 'One address per line or separated by commas, up to 20. Leave empty to use the site administration email address (%s).', 'dragon-checkout-guard' ),
+								esc_html( $dragoncheckoutguard_view['admin_email'] )
+							);
+						} else {
+							esc_html_e( 'One address per line or separated by commas, up to 20. Leave empty to use the site administration email address.', 'dragon-checkout-guard' );
+						}
+						?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Last alert', 'dragon-checkout-guard' ); ?></th>
+				<td>
+					<?php if ( null === $dragoncheckoutguard_last_alert ) : ?>
+						<?php esc_html_e( 'No change alert has been sent yet.', 'dragon-checkout-guard' ); ?>
+					<?php else : ?>
+						<?php
+						$dragoncheckoutguard_alert_ok = 'sent' === $dragoncheckoutguard_last_alert['outcome'];
+						Admin::pill( $dragoncheckoutguard_alert_ok ? 'ok' : 'warning', Export::alert_label( $dragoncheckoutguard_last_alert['outcome'] ) );
+						echo ' ';
+						echo esc_html(
+							sprintf(
+								/* translators: 1: date and time, 2: recipients reached, 3: recipients tried. */
+								_n( '%1$s, reached %2$s of %3$s recipient', '%1$s, reached %2$s of %3$s recipients', $dragoncheckoutguard_last_alert['recipients'], 'dragon-checkout-guard' ),
+								Admin::absolute( $dragoncheckoutguard_last_alert['at'] ),
+								number_format_i18n( $dragoncheckoutguard_last_alert['delivered'] ),
+								number_format_i18n( $dragoncheckoutguard_last_alert['recipients'] )
+							)
+						);
+						?>
+						<?php if ( '' !== $dragoncheckoutguard_last_alert['error'] ) : ?>
+							<p class="description">
+								<?php
+								printf(
+									/* translators: %s: the error WordPress reported. */
+									esc_html__( 'WordPress reported: %s', 'dragon-checkout-guard' ),
+									esc_html( $dragoncheckoutguard_last_alert['error'] )
+								);
+								?>
+							</p>
+						<?php endif; ?>
+						<?php if ( ! empty( $dragoncheckoutguard_last_alert['resolved'] ) ) : ?>
+							<p class="description">
+								<?php
+								printf(
+									/* translators: %s: date and time. */
+									esc_html__( 'Cleared on %s, when a later check had nothing to report or a test alert reached every recipient. The 11.6.1 check record of the check above still shows this outcome.', 'dragon-checkout-guard' ),
+									esc_html( Admin::absolute( (string) $dragoncheckoutguard_last_alert['resolved'] ) )
+								);
+								?>
+							</p>
+						<?php endif; ?>
+					<?php endif; ?>
 				</td>
 			</tr>
 		</tbody>
@@ -199,5 +284,16 @@ $dragoncheckoutguard_settings = $dragoncheckoutguard_view['settings'];
 
 	<p class="submit">
 		<button type="submit" class="button button-primary"><?php esc_html_e( 'Save settings', 'dragon-checkout-guard' ); ?></button>
+	</p>
+</form>
+
+<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="dragoncheckoutguard-test-alert">
+	<?php wp_nonce_field( 'dragoncheckoutguard_send_test_alert' ); ?>
+	<input type="hidden" name="action" value="dragoncheckoutguard_send_test_alert" />
+	<input type="hidden" name="tab" value="settings" />
+	<h2><?php esc_html_e( 'Test the email alert', 'dragon-checkout-guard' ); ?></h2>
+	<p><?php esc_html_e( 'Sends a short test email to the saved recipients now. Save any change to the recipients first.', 'dragon-checkout-guard' ); ?></p>
+	<p>
+		<button type="submit" class="button"><?php esc_html_e( 'Send test alert', 'dragon-checkout-guard' ); ?></button>
 	</p>
 </form>

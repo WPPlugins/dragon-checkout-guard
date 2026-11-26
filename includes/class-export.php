@@ -82,6 +82,7 @@ class Export {
 		'pages_read',
 		'pages_not_read',
 		'hashes_checked',
+		'alert',
 	);
 
 	/**
@@ -246,6 +247,8 @@ class Export {
 				'pages_read'          => null === $page_status ? '' : (string) count( array_intersect( $page_status, self::READ_PAGE_STATUSES ) ),
 				'pages_not_read'      => null === $page_status ? '' : self::pages_not_read( $page_status ),
 				'hashes_checked'      => isset( $payload['hashes_checked'] ) && is_numeric( $payload['hashes_checked'] ) ? (string) (int) $payload['hashes_checked'] : '',
+				// Empty for a record written before alerts existed.
+				'alert'               => isset( $payload['alert'] ) && in_array( $payload['alert'], Alerts::OUTCOMES, true ) ? (string) $payload['alert'] : '',
 			);
 		}
 
@@ -617,7 +620,28 @@ class Export {
 			'pages_read'          => __( 'Pages read', 'dragon-checkout-guard' ),
 			'pages_not_read'      => __( 'Pages not read in full', 'dragon-checkout-guard' ),
 			'hashes_checked'      => __( 'Script hashes verified', 'dragon-checkout-guard' ),
+			'alert'               => __( 'Email alert', 'dragon-checkout-guard' ),
 		);
+	}
+
+	/**
+	 * The printable label for a check record's `alert` code.
+	 *
+	 * @param string $code One of `Alerts::OUTCOMES`, or '' for a record written before alerts existed.
+	 * @return string
+	 */
+	public static function alert_label( string $code ): string {
+		$labels = array(
+			'sent'          => __( 'Sent', 'dragon-checkout-guard' ),
+			'partial'       => __( 'Sent to some recipients only', 'dragon-checkout-guard' ),
+			'failed'        => __( 'Could not be sent', 'dragon-checkout-guard' ),
+			'none'          => __( 'Nothing to report', 'dragon-checkout-guard' ),
+			'off'           => __( 'Alerts switched off', 'dragon-checkout-guard' ),
+			'addon'         => __( 'Left to the add-on', 'dragon-checkout-guard' ),
+			'no_recipients' => __( 'No valid recipient', 'dragon-checkout-guard' ),
+		);
+
+		return $labels[ $code ] ?? $code;
 	}
 
 	/**
@@ -903,7 +927,7 @@ class Export {
 	 * @param array<string,mixed> $script `dcg_scripts` row.
 	 * @return string
 	 */
-	private static function script_label( array $script ): string {
+	public static function script_label( array $script ): string {
 		$display = self::text( $script['src_display'] ?? '' );
 
 		if ( '' !== $display ) {

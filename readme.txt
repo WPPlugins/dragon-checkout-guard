@@ -4,11 +4,11 @@ Tags: pci dss, woocommerce, card skimming, checkout security, payment page
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.0.9
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Payment-page script inventory, authorisation record, weekly tamper check and header baseline: PCI DSS 6.4.3 / 11.6.1 and SAQ A evidence. No account.
+Payment-page script inventory, authorisation record, weekly tamper check, email alerts and header baseline: PCI DSS 6.4.3 / 11.6.1, SAQ A evidence.
 
 == Description ==
 
@@ -23,6 +23,8 @@ attack protections when implemented to the provider's instructions. That second
 route is not available from every provider, which leaves the first: an inventory
 of the scripts on the page around the iframe, a justification for each one, and
 a check that they have not changed.
+
+https://www.youtube.com/watch?v=znTwoIzWv18
 
 The iframe is the provider's. The page it sits in is yours, and a script
 injected into that page is what e-skimming (the Magecart style of attack) uses
@@ -40,6 +42,8 @@ It records, on your own WooCommerce checkout, order-pay, add-payment-method and
   provider and integrity method,
 * a content hash per script, rechecked weekly, so a change is flagged,
 * a baseline of each page's security response headers, with drift flagged,
+* an email alert after a check that finds a new, changed or removed script or
+  a header change,
 * an evidence trail you can export for an assessor.
 
 It runs on your own server with no account, no JavaScript tag to a third party
@@ -50,10 +54,11 @@ and no pageview cap.
 * **Script inventory** - Every `<script>` src and inline block seen on your payment pages, discovered from the rendered HTML (read with PHP's HTML5 parser on PHP 8.4+, the way a browser reads it) and, optionally, from a real shopper's browser. Inline blocks printed by WordPress are identified by handle and position, so a change to one is recorded as drift on the same row rather than appearing as a new script every time. A change counts when it alters the block's code, the host of a URL it names, the rest of that URL, a relative `.js`/`.mjs` path, a string containing HTML markup or `//`, or a template literal; numbers, long token-like values (nonces, order keys, hashes) and other string values such as tracking ids and labels are ignored, so a rotating nonce never registers as drift.
 * **Authorisation workflow** - Record a justification, owner, business purpose, provider and integrity method (Subresource Integrity, hash monitored by this plugin, vendor-managed, or not feasible with a justification) for every script that belongs on your payment pages.
 * **Weekly tamper check** - A weekly WP-Cron scan, plus Scan now and WP-CLI. Every pending script is rehashed on each run, and a change that could not be written is reported as a failed scan rather than a clean one.
+* **Email alerts** - After a check (the weekly scan, Scan now or WP-CLI) that finds something, one email lists what changed since the previous check: new scripts, scripts whose content changed (with the reason, such as "differs from the version you authorised on" a date), scripts that the last two checks did not see on a page they read in full, and response headers that differ from the accepted baseline. No email when nothing changed. The first check after installing lists the scripts recorded on your payment pages since the plugin started, for you to review and authorise. On by default, sent to the site administration email address or to the recipients you list, through your site's own `wp_mail()`. A "Send test alert" button checks delivery, a send that fails is shown on the plugin's screen with the reason WordPress gave, and each check record notes whether its alert was sent. Alerts go out when a check runs, not the moment a page changes.
 * **Response-header baseline** - Captures the security-relevant response headers (Content-Security-Policy, X-Frame-Options, Strict-Transport-Security, Referrer-Policy, Permissions-Policy, the Cross-Origin trio, X-Content-Type-Options, Cache-Control and the CSP reporting headers) exactly as a shopper's browser receives them - read from each scan's own ordinary request, so headers your web server or CDN adds are included - and flags drift from the accepted baseline, including a header that stops being sent. A page a scan cannot reach (Order Pay, or a checkout the scan could not put a product in the cart for) is baselined from shoppers' own pageviews, which see only the headers WordPress itself sets. A header that appears after the baseline is flagged as added.
 * **Recognised payment providers** - A known-provider list fills in the provider, purpose and a suggested justification for the common gateways, and flags tag managers, analytics and chat widgets with a reviewer note. A script is recognised by where it is served from, or by the handle WordPress registered it under; an element id or name that only appears in the page itself is never trusted to name a provider.
 * **Assessment guide** - A three-question self-check that maps how your site takes payment to the FAQ 1588 route your answers point at, and to the records that route asks for. Your answers appear in the printable report as "Assessment context".
-* **Exports for an assessor** - Inventory CSV, 11.6.1 check-record CSV and a printable "Payment page script integrity record", plus the same data from WP-CLI.
+* **Exports for an assessor** - Inventory CSV, 11.6.1 check-record CSV (with whether each check's alert was sent) and a printable "Payment page script integrity record", plus the same data from WP-CLI.
 * **Site Health tests** - Whether the weekly check has run, whether any script is unauthorised, and whether any header baseline is outstanding.
 * **Optional browser collector** - On by default, it reports scripts that only exist once a real shopper's page is running (for example one injected by a tag manager), as observations you confirm before they join the inventory.
 
@@ -74,6 +79,8 @@ that is what this plugin inventories.
 == External services ==
 
 This plugin has no service of its own. It makes no connection to Dragon Core, needs no account and sends no telemetry.
+
+Email alerts are sent with WordPress's own `wp_mail()`, through whatever mail setup your site already uses (your host's mail service or an SMTP plugin), to the addresses on the Settings tab. They contain the names and addresses of scripts on your payment pages and the names of changed response headers, never anything about your customers or orders.
 
 It makes one kind of outbound request. To notice when a script on your payment pages changes, it takes a SHA-256 hash of each script file those pages load. A script served from your own site is read from disk. A script served from another host is downloaded from that host, because there is no other way to see its contents. Which hosts those are is decided by your own checkout, not by this plugin: `js.stripe.com`, a gateway SDK, Google Tag Manager, or whatever else your payment pages reference.
 
@@ -143,7 +150,8 @@ one row per check that ran: checked at, trigger, pages checked, scripts checked,
 new scripts, changes detected, outstanding changes, headers outstanding, the
 outcome (no change; changes recorded for scripts, for security headers, or for
 both; or incomplete when a page could not be read), pages read, the pages not
-read and why, and script hashes verified. A response header this check found
+read and why, script hashes verified, and whether the check's email alert was
+sent. A response header this check found
 added, removed or changed makes the outcome a change, not "no change".
 "Print evidence report" renders both, with your assessment guide
 answers and the header baselines, as a printable "Payment page script integrity
@@ -163,10 +171,36 @@ assessor-ready records, and it is fully driveable from WP-CLI.
 = Are there limits on the free version? =
 
 Nothing in this plugin is locked, limited or greyed out, and there is no limit
-on how many scripts or pageviews it records. An optional paid add-on, Dragon
-Checkout Guard Pro, adds an evidence ledger, alerts and a review queue; this
-plugin is complete without it. The plugin does apply operational limits so it
-stays cheap on a live store: see the next answer.
+on how many scripts or pageviews it records. The plugin does apply operational
+limits so it stays cheap on a live store: see the next answer.
+
+= Does it alert me when a script changes? =
+
+Yes, by email. PCI DSS 11.6.1 asks for a mechanism that alerts personnel to
+unauthorised changes to payment page scripts and security-impacting headers.
+After every check (weekly by default, or when you click Scan now or run
+`wp dragon-checkout-guard scan`) that finds a new script, a script whose content
+changed, a script that the last two checks did not see on a page they read in
+full, or a response header that differs from the accepted baseline, the plugin sends one email
+listing them, with a link to the plugin's screen. A check that finds nothing
+sends nothing. Alerts are on by default and go to the site administration email
+address; list other recipients (up to 20) under Settings, Email alerts, and use
+**Send test alert** to check they arrive. The email goes out through your site's
+own mail setup, so if your host does not deliver WordPress email reliably, set
+up an SMTP plugin. A send that fails is shown at the top of the plugin's screen
+until a later check has nothing to report or a send reaches every recipient,
+and every 11.6.1 check record says whether its alert was sent, could not be
+sent, or had nothing to report.
+
+Alerts follow the checks, so how quickly you hear about a change depends on how
+often checks run: the weekly scan is the minimum, and Scan now runs one at any
+time. A script that a shopper's pageview records between scans, including before
+the first check, is included in the next check's alert; the first check's email
+says it is the first check and lists the scripts recorded so far. Removed
+scripts are judged only from the checks' own page loads: a script is reported
+as removed after two checks in a row read the page in full without seeing it, so
+a script that only some shoppers load (for example when signed in or with
+certain products in the cart) is not reported as removed.
 
 = What are the limits? =
 
@@ -339,6 +373,12 @@ The WordPress.org listing icon is drawn with glyphs from Lucide (https://lucide.
 
 == Changelog ==
 
+= 1.1.0 =
+* Added: email alerts. After a check that finds a new, changed or removed script, or a response header that differs from its baseline, one email lists what changed since the previous check, with the reason for each changed script. No email when nothing changed.
+* Alerts are on by default and go to the site administration email address. Add your own recipients under Settings, Email alerts, and use Send test alert to check delivery.
+* A failed send is shown at the top of the plugin's screen with the reason WordPress gave, and the 11.6.1 check record has a new last column saying whether each check's alert was sent.
+* Removed the add-on pointer: the plugin-list link, the footer line on the plugin's screens and the dismissible notice.
+
 = 1.0.9 =
 * Every admin action checks its security token and your permission itself before reading the form. The screens work as before.
 * Custom payment-page paths and redacted parameter lists are read more strictly. Percent-encoded and non-English paths keep working exactly as before.
@@ -480,6 +520,9 @@ tab first if you want it removed instead.
 For more information, visit [Dragon Core](https://dragoncore.ltd/).
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Email alerts after a check that finds payment page script or header changes, on by default to the site administration email address. Send a test alert from Settings after updating.
 
 = 1.0.9 =
 Security checks now run inside every admin action. Payment-page matching and evidence are unchanged.

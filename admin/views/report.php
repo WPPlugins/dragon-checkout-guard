@@ -381,6 +381,8 @@ $dragoncheckoutguard_stamp = static function ( string $value ): string {
 							$dragoncheckoutguard_cell = Export::trigger_label( $dragoncheckoutguard_cell );
 						} elseif ( 'outcome' === $dragoncheckoutguard_column ) {
 							$dragoncheckoutguard_cell = Export::outcome_label( $dragoncheckoutguard_cell );
+						} elseif ( 'alert' === $dragoncheckoutguard_column ) {
+							$dragoncheckoutguard_cell = Export::alert_label( $dragoncheckoutguard_cell );
 						} elseif ( 'pages_not_read' === $dragoncheckoutguard_column ) {
 							$dragoncheckoutguard_cell = Export::pages_not_read_label( $dragoncheckoutguard_cell, Scope::page_keys() );
 						} elseif ( 'checked_at' !== $dragoncheckoutguard_column && is_numeric( $dragoncheckoutguard_cell ) ) {

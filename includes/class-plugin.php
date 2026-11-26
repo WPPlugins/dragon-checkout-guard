@@ -58,16 +58,9 @@ class Plugin {
 		add_filter( 'site_status_tests', array( __NAMESPACE__ . '\Site_Health', 'register' ) );
 
 		// Registered unconditionally, not only under is_admin(): its value
-		// hooks (scan_finished, script_changed, headers_changed) fire from
-		// scheduled cron events - even an on-demand scan runs via a cron
-		// event, never a direct admin-request call to Scanner::run() - so
-		// the listeners have to be armed on every request or the event
-		// counter never advances and the notice can never become due. The
-		// footer/notice/action-link renderers themselves already gate on
-		// is_admin()-only concerns via on_own_screen() and current_user_can().
-		( new Pro_Pointer() )->init_hooks();
-
-		// Unconditional for the same reason: scan_finished fires from cron.
+		// hook (scan_finished) fires from scheduled cron events - even an
+		// on-demand scan runs via a cron event - so the listener has to be
+		// armed on every request or the event counter never advances.
 		( new Review_Prompt() )->init_hooks();
 
 		if ( is_admin() ) {

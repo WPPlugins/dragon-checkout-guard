@@ -337,12 +337,14 @@ class Installer {
 
 	/**
 	 * Activation: generate the collector token if missing, then run the
-	 * install (tables, cron, schema version stamp).
+	 * install (tables, cron, schema version stamp) and store the alert
+	 * cursor.
 	 */
 	public static function activate(): void {
 		self::ensure_token();
 
 		self::install();
+		self::prime_alert_cursor();
 	}
 
 	/**
@@ -368,11 +370,34 @@ class Installer {
 		if ( (string) get_option( self::VERSION_OPTION, '' ) !== self::DB_VERSION ) {
 			// Installs and schedules cron, or records why it could not.
 			self::maybe_upgrade();
+			self::prime_alert_cursor();
 
 			return;
 		}
 
 		self::schedule_cron();
+		self::prime_alert_cursor();
+	}
+
+	/**
+	 * Store the alert cursor if there is none yet (see `Alerts::prime()`),
+	 * once the tables are confirmed. Covers a new install, an upgrade from
+	 * a version without alerts, and a network-activated subsite. Once the
+	 * cursor exists this is one autoloaded `get_option()`.
+	 *
+	 * Nothing here may break the request that runs it, so a failure is
+	 * left for `Scanner`, which primes the cursor again before each scan.
+	 */
+	private static function prime_alert_cursor(): void {
+		if ( (string) get_option( self::VERSION_OPTION, '' ) !== self::DB_VERSION ) {
+			return;
+		}
+
+		try {
+			Alerts::prime();
+		} catch ( \Throwable $e ) {
+			unset( $e );
+		}
 	}
 
 	/**

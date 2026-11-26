@@ -40,6 +40,11 @@ class Settings {
 	const MAX_PATH_LENGTH = 255;
 
 	/**
+	 * Maximum number of alert recipients retained.
+	 */
+	const MAX_ALERT_EMAILS = 20;
+
+	/**
 	 * What a custom path may contain: a leading `/` followed only by the
 	 * characters RFC 3986 allows in a path (unreserved, sub-delims, `:`,
 	 * `@`, `%` for percent-encoding and `/` for segments). Anything else -
@@ -92,6 +97,8 @@ class Settings {
 			'event_retention_days'     => 365,
 			'redacted_params'          => array( 'key', 'token', 'sig', 'signature', 'id', 'account', 'client_id', 'api_key', 'auth', 'session' ),
 			'delete_data_on_uninstall' => false,
+			'alerts_enabled'           => true,
+			'alert_emails'             => array(),
 		);
 	}
 
@@ -153,9 +160,11 @@ class Settings {
 			'scope_cart'               => ! empty( $raw['scope_cart'] ),
 			'collector_enabled'        => ! empty( $raw['collector_enabled'] ),
 			'delete_data_on_uninstall' => ! empty( $raw['delete_data_on_uninstall'] ),
+			'alerts_enabled'           => ! empty( $raw['alerts_enabled'] ),
 		);
 
 		$clean['custom_paths'] = self::sanitize_custom_paths( $raw['custom_paths'] ?? array() );
+		$clean['alert_emails'] = self::sanitize_alert_emails( $raw['alert_emails'] ?? array() );
 
 		$interval                  = isset( $raw['passive_interval'] ) ? (int) $raw['passive_interval'] : (int) $defaults['passive_interval'];
 		$clean['passive_interval'] = max( 1, min( 1440, $interval ) );
@@ -211,6 +220,15 @@ class Settings {
 			$rejected_values['custom_paths'] = $paths_refusal['value'];
 		} elseif ( self::custom_paths_were_normalised( $raw['custom_paths'] ?? array(), $clean['custom_paths'] ) ) {
 			$adjusted['custom_paths'] = 'normalised';
+		}
+
+		$email_refusal = self::alert_emails_refusal( $raw['alert_emails'] ?? array() );
+
+		if ( null !== $email_refusal ) {
+			$rejected['alert_emails']        = 'invalid_email';
+			$rejected_values['alert_emails'] = $email_refusal;
+		} elseif ( self::alert_emails_were_capped( $raw['alert_emails'] ?? array() ) ) {
+			$adjusted['alert_emails'] = 'clamped';
 		}
 
 		return array(
@@ -339,7 +357,7 @@ class Settings {
 	private static function sanitize_draft( array $raw ): array {
 		$draft = array();
 
-		foreach ( array( 'scope_checkout', 'scope_order_pay', 'scope_add_payment_method', 'scope_cart', 'collector_enabled', 'delete_data_on_uninstall' ) as $key ) {
+		foreach ( array( 'scope_checkout', 'scope_order_pay', 'scope_add_payment_method', 'scope_cart', 'collector_enabled', 'delete_data_on_uninstall', 'alerts_enabled' ) as $key ) {
 			if ( array_key_exists( $key, $raw ) ) {
 				$draft[ $key ] = ! empty( $raw[ $key ] );
 			}
@@ -351,7 +369,7 @@ class Settings {
 			}
 		}
 
-		foreach ( array( 'custom_paths', 'redacted_params' ) as $key ) {
+		foreach ( array( 'custom_paths', 'redacted_params', 'alert_emails' ) as $key ) {
 			if ( ! isset( $raw[ $key ] ) || ! is_array( $raw[ $key ] ) ) {
 				continue;
 			}
@@ -550,6 +568,91 @@ class Settings {
 		}
 
 		return array_values( array_unique( $clean ) );
+	}
+
+	/**
+	 * The first alert recipient that is not an email address, as typed, or
+	 * null when every entry is one.
+	 *
+	 * @param mixed $raw_emails Raw `alert_emails` input.
+	 * @return string|null
+	 */
+	private static function alert_emails_refusal( $raw_emails ): ?string {
+		if ( ! is_array( $raw_emails ) ) {
+			return null;
+		}
+
+		foreach ( $raw_emails as $raw_email ) {
+			if ( ! is_string( $raw_email ) ) {
+				continue;
+			}
+
+			$raw_email = trim( $raw_email );
+
+			if ( '' !== $raw_email && ! is_email( $raw_email ) ) {
+				return $raw_email;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Whether more recipients were typed than are kept.
+	 *
+	 * @param mixed $raw_emails Raw `alert_emails` input.
+	 * @return bool
+	 */
+	private static function alert_emails_were_capped( $raw_emails ): bool {
+		if ( ! is_array( $raw_emails ) ) {
+			return false;
+		}
+
+		$typed = array();
+
+		foreach ( $raw_emails as $raw_email ) {
+			if ( is_string( $raw_email ) && '' !== trim( $raw_email ) ) {
+				$typed[ strtolower( trim( $raw_email ) ) ] = true;
+			}
+		}
+
+		return count( $typed ) > self::MAX_ALERT_EMAILS;
+	}
+
+	/**
+	 * Clean the list of alert recipients: valid addresses only, without
+	 * duplicates, capped at `MAX_ALERT_EMAILS`. An empty list means the
+	 * site admin email (see `Alerts::recipients()`).
+	 *
+	 * @param mixed $raw_emails Raw `alert_emails` input.
+	 * @return array<int,string>
+	 */
+	private static function sanitize_alert_emails( $raw_emails ): array {
+		if ( ! is_array( $raw_emails ) ) {
+			return array();
+		}
+
+		$clean = array();
+
+		foreach ( $raw_emails as $raw_email ) {
+			if ( ! is_string( $raw_email ) ) {
+				continue;
+			}
+
+			$email = sanitize_email( trim( $raw_email ) );
+
+			if ( '' === $email || ! is_email( $email ) || isset( $clean[ strtolower( $email ) ] ) ) {
+				continue;
+			}
+
+			$clean[ strtolower( $email ) ] = $email;
+
+			if ( count( $clean ) >= self::MAX_ALERT_EMAILS ) {
+				break;
+			}
+		}
+
+		return array_values( $clean );
 	}
 
 	/**

@@ -191,9 +191,62 @@ class Admin {
 			'has_scope'  => Scope::has_any(),
 			'woo_active' => Scope::woo_active(),
 			'tripped'    => Observations::is_tripped(),
+			'addon'      => Alerts::addon_active(),
+			'alert'      => self::alert_problem( Alerts::last() ),
 		);
 
 		require DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'admin/views/page.php';
+	}
+
+	/**
+	 * What the screen says about the last alert send, or null when it
+	 * reached every recipient, none has been tried, or a later check or
+	 * test alert resolved it. Pure apart from
+	 * translation and date formatting.
+	 *
+	 * @param array<string,mixed>|null $last See `Alerts::last()`.
+	 * @return string|null
+	 */
+	public static function alert_problem( ?array $last ): ?string {
+		if ( null === $last || ! in_array( $last['outcome'] ?? '', Alerts::PROBLEM_OUTCOMES, true ) || '' !== (string) ( $last['resolved'] ?? '' ) ) {
+			return null;
+		}
+
+		$when = self::absolute( (string) ( $last['at'] ?? '' ) );
+
+		if ( 'no_recipients' === $last['outcome'] ) {
+			$message = sprintf(
+				/* translators: %s: date and time of the check. */
+				__( 'The change alert for the check on %s was not sent: there is no valid recipient. Add an address under Settings, Email alerts.', 'dragon-checkout-guard' ),
+				$when
+			);
+		} else {
+			$missed = max( 0, (int) ( $last['recipients'] ?? 0 ) - (int) ( $last['delivered'] ?? 0 ) );
+
+			$message = sprintf(
+				/* translators: 1: date and time of the check, 2: number of recipients the email did not reach. */
+				_n(
+					'The change alert for the check on %1$s could not be emailed to %2$s recipient. Review the Inventory and Headers tabs for the changes, check this site can send email, and use Send test alert under Settings.',
+					'The change alert for the check on %1$s could not be emailed to %2$s recipients. Review the Inventory and Headers tabs for the changes, check this site can send email, and use Send test alert under Settings.',
+					$missed,
+					'dragon-checkout-guard'
+				),
+				$when,
+				number_format_i18n( $missed )
+			);
+		}
+
+		$error = (string) ( $last['error'] ?? '' );
+
+		if ( '' !== $error ) {
+			$message .= ' ' . sprintf(
+				/* translators: %s: the error WordPress reported. */
+				__( 'WordPress reported: %s', 'dragon-checkout-guard' ),
+				$error
+			);
+		}
+
+		return $message;
 	}
 
 	/**
@@ -571,6 +624,8 @@ class Admin {
 			'settings_changed'          => __( 'Settings changed', 'dragon-checkout-guard' ),
 			'observations_cleared'      => __( 'Browser observations cleared', 'dragon-checkout-guard' ),
 			'observations_clear_failed' => __( 'Browser observations could not be cleared', 'dragon-checkout-guard' ),
+			'alert_sent'                => __( 'Change alert emailed', 'dragon-checkout-guard' ),
+			'alert_failed'              => __( 'Change alert could not be emailed to every recipient', 'dragon-checkout-guard' ),
 		);
 
 		return $labels[ $code ] ?? $code;
@@ -686,7 +741,13 @@ class Admin {
 		// to show it.
 		$rejected = 'settings_rejected' === $code ? Settings::take_rejected( get_current_user_id() ) : null;
 
-		$messages = self::notice_messages( $count, self::notice_fields(), $failed, (string) ( $rejected['custom_paths'] ?? '' ) );
+		// The recipients field has its own wording; paths keep theirs when
+		// both were refused, since that notice already quotes the path.
+		$fields = self::notice_fields();
+		$emails = array( __( 'Alert recipients', 'dragon-checkout-guard' ) ) === $fields;
+		$value  = $emails ? (string) ( $rejected['alert_emails'] ?? '' ) : (string) ( $rejected['custom_paths'] ?? '' );
+
+		$messages = self::notice_messages( $count, $fields, $failed, $value, $emails );
 
 		if ( ! isset( $messages[ $code ] ) ) {
 			return null;
@@ -743,6 +804,7 @@ class Admin {
 			'passive_interval'     => __( 'Passive capture interval', 'dragon-checkout-guard' ),
 			'event_retention_days' => __( 'Event retention', 'dragon-checkout-guard' ),
 			'redacted_params'      => __( 'Redacted query parameters', 'dragon-checkout-guard' ),
+			'alert_emails'         => __( 'Alert recipients', 'dragon-checkout-guard' ),
 		);
 	}
 
@@ -753,9 +815,10 @@ class Admin {
 	 * @param array<int,string> $fields Field labels a settings notice names.
 	 * @param int               $failed Rows a bulk action could not write.
 	 * @param string            $value  The entry a refused settings save could not accept.
+	 * @param bool              $emails Whether the refused field is the alert recipients list.
 	 * @return array<string,array{0:string,1:string}>
 	 */
-	private static function notice_messages( int $count, array $fields = array(), int $failed = 0, string $value = '' ): array {
+	private static function notice_messages( int $count, array $fields = array(), int $failed = 0, string $value = '', bool $emails = false ): array {
 		$field_list = implode( wp_get_list_item_separator(), $fields );
 
 		return array(
@@ -811,7 +874,7 @@ class Admin {
 			'settings_save_failed'   => array( __( 'The settings could not be saved. Please try again.', 'dragon-checkout-guard' ), 'error' ),
 			'token_rotate_failed'    => array( __( 'Your settings were saved, but a new collector token could not be issued. Tick the box and save again to retry.', 'dragon-checkout-guard' ), 'error' ),
 			'settings_rejected'      => array(
-				self::rejection_message( $field_list, $value ),
+				$emails ? self::email_rejection_message( $value ) : self::rejection_message( $field_list, $value ),
 				'error',
 			),
 			'settings_adjusted'      => array(
@@ -842,6 +905,24 @@ class Admin {
 			'bad_page'               => array( __( 'That page is not in scope.', 'dragon-checkout-guard' ), 'error' ),
 			'saq_saved'              => array( __( 'Answers saved. The route below is guidance only, and it now travels with the evidence report.', 'dragon-checkout-guard' ), 'success' ),
 			'saq_save_failed'        => array( __( 'Your answers could not be saved, so nothing was changed. Try again, and check the database is writable if it keeps failing.', 'dragon-checkout-guard' ), 'error' ),
+			'test_alert_sent'        => array(
+				sprintf(
+					/* translators: %s: number of recipients. */
+					_n( 'Test alert sent to %s recipient. If it does not arrive, check the spam folder and this site\'s email setup.', 'Test alert sent to %s recipients. If it does not arrive, check the spam folder and this site\'s email setup.', max( 1, $count ), 'dragon-checkout-guard' ),
+					number_format_i18n( max( 1, $count ) )
+				),
+				'success',
+			),
+			'test_alert_partial'     => array(
+				sprintf(
+					/* translators: %s: number of recipients the test alert did not reach. */
+					_n( 'The test alert could not be sent to %s recipient. WordPress refused the email; check this site\'s email setup.', 'The test alert could not be sent to %s recipients. WordPress refused the email; check this site\'s email setup.', max( 1, $failed ), 'dragon-checkout-guard' ),
+					number_format_i18n( max( 1, $failed ) )
+				),
+				'warning',
+			),
+			'test_alert_failed'      => array( __( 'The test alert could not be sent. WordPress refused the email; check this site\'s email setup, for example an SMTP plugin or your host\'s mail service.', 'dragon-checkout-guard' ), 'error' ),
+			'test_alert_no_address'  => array( __( 'The test alert was not sent: there is no valid recipient. Add an address under Email alerts, or set a valid administration email address under Settings, General.', 'dragon-checkout-guard' ), 'error' ),
 		);
 	}
 
@@ -875,6 +956,24 @@ class Admin {
 			/* translators: 1: comma-separated list of settings field names, 2: the entry that was refused, as it was typed. */
 			__( 'Settings were not saved: %1$s could not be accepted: "%2$s". A path must belong to this site and contain no spaces. Correct it and save again.', 'dragon-checkout-guard' ),
 			$field_list,
+			$value
+		);
+	}
+
+	/**
+	 * What a refused save says when the recipients list was at fault.
+	 *
+	 * @param string $value The refused entry, already length-capped, or '' when the field held markup.
+	 * @return string
+	 */
+	private static function email_rejection_message( string $value ): string {
+		if ( '' === $value ) {
+			return __( 'Settings were not saved: Alert recipients could not be accepted. Enter email addresses only, one per line or separated by commas. Correct it and save again.', 'dragon-checkout-guard' );
+		}
+
+		return sprintf(
+			/* translators: %s: the entry that was refused, as it was typed. */
+			__( 'Settings were not saved: "%s" in Alert recipients is not an email address. Correct it and save again.', 'dragon-checkout-guard' ),
 			$value
 		);
 	}
@@ -1144,6 +1243,8 @@ class Admin {
 			'settings'     => $settings,
 			'has_token'    => '' !== (string) get_option( Installer::TOKEN_OPTION, '' ),
 			'addon_fields' => $addon_fields,
+			'admin_email'  => (string) get_option( 'admin_email', '' ),
+			'last_alert'   => Alerts::last(),
 		);
 	}
 

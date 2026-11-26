@@ -175,6 +175,74 @@ class Events {
 	}
 
 	/**
+	 * Events of the given types recorded after an id, oldest first.
+	 *
+	 * @param int               $after_id Return only rows with a larger id.
+	 * @param array<int,string> $types    Event types.
+	 * @param int               $limit    Most rows to return.
+	 * @return array<int,array<string,mixed>>|null Rows with `payload` decoded, or null when the read failed.
+	 */
+	public static function since( int $after_id, array $types, int $limit ): ?array {
+		global $wpdb;
+
+		$types = array_values( array_filter( array_map( 'strval', $types ), 'strlen' ) );
+
+		if ( array() === $types ) {
+			return array();
+		}
+
+		$placeholders = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
+		$sql          = "SELECT * FROM %i WHERE id > %d AND event IN ( {$placeholders} ) ORDER BY id ASC LIMIT %d";
+		$params       = array_merge( array( self::table(), $after_id ), $types, array( max( 1, $limit ) ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $placeholders holds only %s tokens built from the count of $types; every value is passed through prepare() below.
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A );
+
+		if ( '' !== (string) ( $wpdb->last_error ?? '' ) ) {
+			return null;
+		}
+
+		return array_map( array( __CLASS__, 'decode_payload' ), is_array( $rows ) ? $rows : array() );
+	}
+
+	/**
+	 * The largest event id recorded so far.
+	 *
+	 * @return int|null 0 for an empty table, null when the read failed.
+	 */
+	public static function max_id(): ?int {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table read.
+		$max = $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(id) FROM %i', self::table() ) );
+
+		if ( '' !== (string) ( $wpdb->last_error ?? '' ) ) {
+			return null;
+		}
+
+		return (int) $max;
+	}
+
+	/**
+	 * The largest id among events recorded before a moment.
+	 *
+	 * @param string $before UTC `Y-m-d H:i:s`.
+	 * @return int|null 0 when there is none, null when the read failed.
+	 */
+	public static function max_id_before( string $before ): ?int {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table read.
+		$max = $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(id) FROM %i WHERE created_at < %s', self::table(), $before ) );
+
+		if ( '' !== (string) ( $wpdb->last_error ?? '' ) ) {
+			return null;
+		}
+
+		return (int) $max;
+	}
+
+	/**
 	 * Delete low-forensic-value events (see `PRUNABLE_EVENTS`) older than
 	 * `$days`. `authorised`/`revoked`/`ignored`/`unignored`/`changed`/
 	 * `confirmed` events are never touched here.

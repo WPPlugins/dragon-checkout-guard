@@ -155,6 +155,16 @@ class Scanner {
 			);
 		}
 
+		self::prime_alerts();
+
+		// No completed check before this one: its alert is worded as the
+		// site's first check.
+		$first_check = array() === get_option( self::LAST_SCAN_OPTION, array() );
+
+		// Page key => ids of the scripts this run's own read recorded, for
+		// the alert. Kept out of the summary, which is stored and logged.
+		$seen = array();
+
 		$summary = array(
 			'keys'     => array(),
 			'started'  => $started,
@@ -170,7 +180,12 @@ class Scanner {
 		foreach ( $keys as $key ) {
 			self::progress( $trigger, $total, $done, $key, true );
 
-			$summary['keys'][ $key ] = self::scan_key( $key );
+			$result       = self::scan_key( $key );
+			$seen[ $key ] = isset( $result['ids'] ) && is_array( $result['ids'] ) ? $result['ids'] : null;
+
+			unset( $result['ids'] );
+
+			$summary['keys'][ $key ] = $result;
 
 			++$done;
 			self::progress( $trigger, $total, $done, $key, true );
@@ -299,6 +314,8 @@ class Scanner {
 			)
 		);
 
+		$summary['alert'] = self::send_alert( $summary, $seen, $first_check );
+
 		self::record_evidence( $trigger, $summary );
 
 		/**
@@ -309,6 +326,38 @@ class Scanner {
 		do_action( 'dragoncheckoutguard_scan_finished', $summary );
 
 		return $summary;
+	}
+
+	/**
+	 * Store the alert cursor before the first scan that could alert. An
+	 * alert problem must never stop a scan, so a failure is only recorded.
+	 */
+	private static function prime_alerts(): void {
+		try {
+			Alerts::prime();
+		} catch ( \Throwable $e ) {
+			Events::record( 'scan_failed', null, array( 'message' => $e->getMessage() ) );
+		}
+	}
+
+	/**
+	 * Email the alert for this run and return its outcome for the check
+	 * record. An alert problem must never cost the run its check record, so
+	 * anything thrown is recorded and reported as a failed alert.
+	 *
+	 * @param array<string,mixed>               $summary This run's own summary.
+	 * @param array<string,array<int,int>|null> $seen    Page key => ids this run's own read recorded.
+	 * @param bool                              $first   Whether no check had completed before.
+	 * @return string One of `Alerts::OUTCOMES`.
+	 */
+	private static function send_alert( array $summary, array $seen, bool $first ): string {
+		try {
+			return Alerts::after_check( $summary, $seen, $first );
+		} catch ( \Throwable $e ) {
+			Events::record( 'scan_failed', null, array( 'message' => $e->getMessage() ) );
+
+			return 'failed';
+		}
 	}
 
 	/**
@@ -379,6 +428,10 @@ class Scanner {
 	 * none of them, and every reader treats their absence as the old
 	 * meaning.
 	 *
+	 * `alert` is the outcome of the email alert sent for the run (see
+	 * `Alerts::OUTCOMES`), empty for a record written before alerts
+	 * existed.
+	 *
 	 * @param string              $trigger             What started the scan.
 	 * @param array<string,mixed> $summary             This run's own summary.
 	 * @param int                 $headers_outstanding Headers still flagged as changed.
@@ -424,6 +477,7 @@ class Scanner {
 			'hashes_checked'      => (int) ( $summary['integrity']['checked'] ?? 0 ),
 			'headers_detected'    => $headers_detected,
 			'outcome'             => Export::check_outcome( $new, $changed_detected, $page_status, $headers_detected ),
+			'alert'               => (string) ( $summary['alert'] ?? '' ),
 		);
 	}
 
@@ -665,9 +719,10 @@ class Scanner {
 		$body = (string) $response['body'];
 
 		if ( Loopback::captured( $response ) ) {
-			$counts = self::captured_counts( $key, (string) $response['token'] );
+			$capture = self::capture_read( $key, (string) $response['token'] );
+			$counts  = null !== $capture ? $capture['counts'] : null;
 
-			if ( null !== $counts ) {
+			if ( null !== $capture ) {
 				// A script both tiers saw is one script. Captures written
 				// before this count existed have no `distinct`, so the two
 				// tiers added together remains the fallback.
@@ -687,6 +742,8 @@ class Scanner {
 				if ( ! empty( $counts['warnings'] ) ) {
 					$result['warnings'] = $counts['warnings'];
 				}
+
+				$result['ids'] = $capture['ids'];
 			} else {
 				// The serving process has not written its counts yet - it
 				// does so at shutdown, which can land after its response
@@ -694,7 +751,11 @@ class Scanner {
 				// numbers. Re-ingest the body instead of reporting someone
 				// else's totals; upserts are dedup-safe, so this costs
 				// nothing but the parse.
-				$result = self::ingest_result( $key, Server_Capture::ingest_html( $key, $body, Scope::url_for( $key ) ) );
+				// The ids are left out: this re-read sees only the HTML, so
+				// its ids cannot be compared with a captured read's and the
+				// page keeps its stored entry for the removal check.
+				$ingested = Server_Capture::ingest_html( $key, $body, Scope::url_for( $key ) );
+				$result   = self::ingest_result( $key, $ingested );
 			}
 
 			// This response is full mode's own: it carries the
@@ -775,6 +836,7 @@ class Scanner {
 
 		$result                    = self::ingest_result( $key, $counts );
 		$result['headers_changed'] = $headers_detected;
+		$result['ids']             = $counts['ids'];
 
 		return $result;
 	}
@@ -870,18 +932,20 @@ class Scanner {
 	}
 
 	/**
-	 * The counts the serving request recorded for **this** scan, or null when
-	 * they are not (yet) available.
+	 * What this scan's own capture of a page wrote, read back from the
+	 * last-capture option: its counts, and the ids of the scripts it
+	 * recorded. Null when the option holds another request's capture (a
+	 * different token) or nothing usable.
 	 *
-	 * The last-capture option is matched on the sha256 of the token this scan
-	 * minted, so a half-written race or a leftover set of numbers from an
-	 * earlier scan is never mistaken for a fresh result.
+	 * `ids` is null when they are not known: a capture cut short because
+	 * the page was too large, one that could not record every script, or
+	 * one written before ids were stored.
 	 *
 	 * @param string $key   Page key.
-	 * @param string $token The token `Loopback` minted for this fetch.
-	 * @return array<string,mixed>|null
+	 * @param string $token The raw capture token this scan sent.
+	 * @return array{counts:array<string,mixed>,ids:array<int,int>|null}|null
 	 */
-	private static function captured_counts( string $key, string $token ): ?array {
+	public static function capture_read( string $key, string $token ): ?array {
 		if ( '' === $token ) {
 			return null;
 		}
@@ -900,7 +964,17 @@ class Scanner {
 			return null;
 		}
 
-		return $capture['counts'];
+		$ids = null;
+
+		if ( empty( $capture['too_large'] ) && isset( $capture['ids'] ) && is_array( $capture['ids'] ) ) {
+			$ids = array_values( array_unique( array_map( 'intval', $capture['ids'] ) ) );
+			sort( $ids );
+		}
+
+		return array(
+			'counts' => $capture['counts'],
+			'ids'    => $ids,
+		);
 	}
 
 	/**

@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Dragon Checkout Guard
  * Plugin URI: https://dragoncore.ltd/plugins/dragon-checkout-guard
- * Description: Payment-page script inventory, authorisation record, weekly tamper check and header baseline: PCI DSS 6.4.3 / 11.6.1 and SAQ A evidence. No account.
- * Version: 1.0.9
+ * Description: Payment-page script inventory, authorisation record, weekly tamper check, email alerts and header baseline: PCI DSS 6.4.3 / 11.6.1, SAQ A evidence.
+ * Version: 1.1.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Dragon Core
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'DRAGONCHECKOUTGUARD_VERSION', '1.0.9' );
+define( 'DRAGONCHECKOUTGUARD_VERSION', '1.1.0' );
 define( 'DRAGONCHECKOUTGUARD_PLUGIN_FILE', __FILE__ );
 define( 'DRAGONCHECKOUTGUARD_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DRAGONCHECKOUTGUARD_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -57,7 +57,7 @@ require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-saq-guide.php';
 require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-admin.php';
 require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-admin-actions.php';
 require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-site-health.php';
-require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-pro-pointer.php';
+require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-alerts.php';
 require_once DRAGONCHECKOUTGUARD_PLUGIN_DIR . 'includes/class-review-prompt.php';
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {

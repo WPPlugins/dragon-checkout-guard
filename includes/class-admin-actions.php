@@ -52,6 +52,7 @@ class Admin_Actions {
 			'dismiss_all_obs'  => 'handle_dismiss_all_obs',
 			'accept_baseline'  => 'handle_accept_baseline',
 			'save_settings'    => 'handle_save_settings',
+			'send_test_alert'  => 'handle_send_test_alert',
 			'save_saq'         => 'handle_save_saq',
 			'arm_capture'      => 'handle_arm_capture',
 			'scan_now'         => 'handle_scan_now',
@@ -452,6 +453,12 @@ class Admin_Actions {
 			? filter_var( wp_unslash( $_POST['custom_paths'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => self::NO_MARKUP ) ) )
 			: '';
 
+		// The recipients textarea is taken whole or refused whole, for the
+		// same reason: no address contains `<` or `>`.
+		$typed_emails = isset( $_POST['alert_emails'] ) && is_string( $_POST['alert_emails'] )
+			? filter_var( wp_unslash( $_POST['alert_emails'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => self::NO_MARKUP ) ) )
+			: '';
+
 		$raw = array(
 			'scope_checkout'           => ! empty( $_POST['scope_checkout'] ),
 			'scope_order_pay'          => ! empty( $_POST['scope_order_pay'] ),
@@ -459,6 +466,7 @@ class Admin_Actions {
 			'scope_cart'               => ! empty( $_POST['scope_cart'] ),
 			'collector_enabled'        => ! empty( $_POST['collector_enabled'] ),
 			'delete_data_on_uninstall' => ! empty( $_POST['delete_data_on_uninstall'] ),
+			'alerts_enabled'           => ! empty( $_POST['alerts_enabled'] ),
 			'passive_interval'         => isset( $_POST['passive_interval'] ) ? absint( wp_unslash( $_POST['passive_interval'] ) ) : 10,
 			'event_retention_days'     => isset( $_POST['event_retention_days'] ) ? absint( wp_unslash( $_POST['event_retention_days'] ) ) : 365,
 			// Settings::sanitize() expects lists, not the textareas the form
@@ -472,6 +480,8 @@ class Admin_Actions {
 			'redacted_params'          => isset( $_POST['redacted_params'] ) && is_string( $_POST['redacted_params'] )
 				? self::lines( implode( "\n", map_deep( (array) preg_split( '/[\r\n,]+/', (string) filter_var( wp_unslash( $_POST['redacted_params'] ), FILTER_UNSAFE_RAW ) ), 'sanitize_key' ) ) )
 				: array(),
+			// One address per line or comma.
+			'alert_emails'             => is_string( $typed_emails ) ? self::lines( $typed_emails ) : array(),
 		);
 
 		$validated = Settings::validate( $raw );
@@ -483,6 +493,13 @@ class Admin_Actions {
 			// The draft shows the stored paths: the typed ones could not
 			// be read without rewriting them.
 			unset( $raw['custom_paths'] );
+		}
+
+		if ( false === $typed_emails ) {
+			$validated['rejected']['alert_emails']        = 'invalid_email';
+			$validated['rejected_values']['alert_emails'] = '';
+
+			unset( $raw['alert_emails'] );
 		}
 
 		// Nothing is saved when a field was refused: a partial save would
@@ -574,6 +591,49 @@ class Admin_Actions {
 		}
 
 		self::redirect( $back, self::settings_notice( $rotated, $validated['adjusted'] ), $args );
+	}
+
+	/**
+	 * Email a test alert to every recipient now.
+	 */
+	public static function handle_send_test_alert(): void {
+		check_admin_referer( 'dragoncheckoutguard_send_test_alert' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
+		$back = self::list_state( map_deep( wp_unslash( array_intersect_key( $_POST, self::LIST_FIELDS ) ), 'sanitize_text_field' ) );
+
+		$result = Alerts::send_test();
+
+		self::redirect(
+			$back,
+			self::test_alert_notice( $result['delivered'], $result['recipients'] ),
+			array(
+				'tab'    => 'settings',
+				'count'  => $result['delivered'],
+				'failed' => max( 0, $result['recipients'] - $result['delivered'] ),
+			)
+		);
+	}
+
+	/**
+	 * Which notice the test-alert action shows. Pure.
+	 *
+	 * @param int $delivered  Recipients `wp_mail()` accepted.
+	 * @param int $recipients Recipients tried.
+	 * @return string Notice code (see `Admin::notice_messages()`).
+	 */
+	public static function test_alert_notice( int $delivered, int $recipients ): string {
+		$codes = array(
+			'sent'          => 'test_alert_sent',
+			'partial'       => 'test_alert_partial',
+			'failed'        => 'test_alert_failed',
+			'no_recipients' => 'test_alert_no_address',
+		);
+
+		return $codes[ Alerts::outcome( $delivered, $recipients ) ];
 	}
 
 	/**

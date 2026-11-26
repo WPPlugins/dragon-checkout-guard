@@ -1073,6 +1073,9 @@ class Server_Capture {
 		// Script keys seen this run, used as a set.
 		$distinct = array();
 
+		// Ids of the scripts recorded this run, used as a set.
+		$ids = array();
+
 		try {
 			$this->flush_own_buffer();
 
@@ -1114,6 +1117,7 @@ class Server_Capture {
 
 				++$counts['registry'];
 				$distinct[ (string) ( $sighting['script_key'] ?? '' ) ] = true;
+				$ids[ (int) $result['id'] ]                             = true;
 
 				if ( ! empty( $result['is_new'] ) ) {
 					++$counts['new'];
@@ -1157,6 +1161,10 @@ class Server_Capture {
 				foreach ( $html['keys'] as $html_key ) {
 					$distinct[ $html_key ] = true;
 				}
+
+				foreach ( $html['ids'] as $html_id ) {
+					$ids[ $html_id ] = true;
+				}
 			}
 
 			$counts['distinct'] = count( $distinct );
@@ -1174,17 +1182,25 @@ class Server_Capture {
 				)
 			);
 
-			update_option(
-				self::LAST_CAPTURE_OPTION_PREFIX . $key,
-				array(
-					'mode'      => $this->mode,
-					'counts'    => $counts,
-					'too_large' => $this->too_large,
-					'time'      => current_time( 'mysql', true ),
-					'token'     => $this->token_hash,
-				),
-				false
+			$capture = array(
+				'mode'      => $this->mode,
+				'counts'    => $counts,
+				'too_large' => $this->too_large,
+				'time'      => current_time( 'mysql', true ),
+				'token'     => $this->token_hash,
 			);
+
+			// The scan that requested this page compares the scripts its
+			// own read recorded with its previous read of the page, so a
+			// complete full-mode capture keeps their ids. A shopper's
+			// passive capture, or one that could not record every script,
+			// keeps none.
+			if ( 'full' === $this->mode && null === $this->error ) {
+				$capture['ids'] = array_keys( $ids );
+				sort( $capture['ids'] );
+			}
+
+			update_option( self::LAST_CAPTURE_OPTION_PREFIX . $key, $capture, false );
 
 			if ( null !== $this->error ) {
 				$this->fail( $key, $this->error );
@@ -1212,10 +1228,11 @@ class Server_Capture {
 	 *                              those scripts, `inline_key()` => the exact
 	 *                              bodies WordPress prints for each; see
 	 *                              `sightings_from_html()`.
-	 * @return array{scripts:int,new:int,fingerprint_changed:int,failed:int,keys:array<int,string>}
+	 * @return array{scripts:int,new:int,fingerprint_changed:int,failed:int,keys:array<int,string>,ids:array<int,int>}
 	 *         `keys` are the script keys this parse recorded, so a caller that
 	 *         also recorded registry sightings can count the distinct scripts
-	 *         behind both tiers rather than adding the two totals together.
+	 *         behind both tiers rather than adding the two totals together;
+	 *         `ids` are the ids of the scripts it recorded.
 	 *         `failed` counts the sightings the store recorded nothing for,
 	 *         which are in none of the other numbers. `warnings`, present only
 	 *         when non-empty, carries the parser's warning codes (e.g.
@@ -1228,6 +1245,7 @@ class Server_Capture {
 			'fingerprint_changed' => 0,
 			'failed'              => 0,
 			'keys'                => array(),
+			'ids'                 => array(),
 		);
 
 		$sightings = self::sightings_from_html( $page_key, $html, $page_url, $excluded_inline );
@@ -1252,6 +1270,7 @@ class Server_Capture {
 
 			++$counts['scripts'];
 			$counts['keys'][] = (string) ( $sighting['script_key'] ?? '' );
+			$counts['ids'][]  = (int) $result['id'];
 
 			if ( ! empty( $result['is_new'] ) ) {
 				++$counts['new'];

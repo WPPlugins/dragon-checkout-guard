@@ -38,6 +38,21 @@ defined( 'ABSPATH' ) || exit;
 		</div>
 	<?php endif; ?>
 
+	<?php if ( $dragoncheckoutguard_view['addon'] ) : ?>
+		<div class="notice notice-warning inline">
+			<p>
+				<?php esc_html_e( 'Dragon Checkout Guard Pro is active. Email alerts are now built into Dragon Checkout Guard, so this plugin sends none while the add-on runs. Deactivate Dragon Checkout Guard Pro on the Plugins screen to use the built-in alerts.', 'dragon-checkout-guard' ); ?>
+			</p>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( null !== $dragoncheckoutguard_view['alert'] ) : ?>
+		<div class="dragon-finding dragon-finding--warning">
+			<strong><?php esc_html_e( 'Change alert not delivered', 'dragon-checkout-guard' ); ?></strong>
+			<p><?php echo esc_html( $dragoncheckoutguard_view['alert'] ); ?></p>
+		</div>
+	<?php endif; ?>
+
 	<?php if ( $dragoncheckoutguard_view['tripped'] ) : ?>
 		<div class="notice notice-warning inline">
 			<p>
